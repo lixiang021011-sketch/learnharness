@@ -101,13 +101,21 @@ describe("K12 task creation", () => {
 
 		const unlocked = await unlock(post("http://test/api/k12/unlock", { pin: "246810" }));
 		const cookie = (unlocked.headers.get("set-cookie") ?? "").split(";", 1)[0]!;
-		const created = await createProfile(post("http://test/api/k12/profiles", {
-			nickname: "学习者",
-			grade: 6,
-			language: "zh",
-			efl: true,
-		}, cookie));
-		const profile = await created.json() as { id: string };
+		const listed = await listProfiles(new Request("http://test/api/k12/profiles", {
+			headers: { cookie },
+		}));
+		const existing = (await listed.json() as { profiles: Array<{ id: string }> }).profiles[0];
+		assert.ok(existing);
+		const updated = await updateProfile(
+			new Request(`http://test/api/k12/profiles/${existing.id}`, {
+				method: "PUT",
+				headers: { "content-type": "application/json", cookie },
+				body: JSON.stringify({ nickname: "学习者", grade: 6, language: "zh", efl: true }),
+			}),
+			{ params: Promise.resolve({ id: existing.id }) },
+		);
+		assert.equal(updated.status, 200);
+		const profile = { id: existing.id };
 
 		const refused = await createTask(post("http://test/api/k12/tasks", {
 			profileId: profile.id,

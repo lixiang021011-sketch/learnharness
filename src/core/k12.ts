@@ -7,6 +7,27 @@ export type K12Grade = (typeof K12_GRADES)[number];
 export const K12_LANGUAGES = ["zh", "en"] as const;
 export type K12Language = (typeof K12_LANGUAGES)[number];
 
+export const K12_SKILLS = ["vocabulary", "grammar", "reading", "writing", "listening"] as const;
+export type K12Skill = (typeof K12_SKILLS)[number];
+export type K12BandSource = "model" | "parent" | "placement";
+
+export interface K12SkillBand {
+	grade: K12Grade;
+	basis: string;
+	updatedAt: string;
+	source: K12BandSource;
+}
+
+export function emptyK12SkillBands(): Record<K12Skill, K12SkillBand | null> {
+	return {
+		vocabulary: null,
+		grammar: null,
+		reading: null,
+		writing: null,
+		listening: null,
+	};
+}
+
 export interface K12ProfileInput {
 	nickname: string;
 	grade: K12Grade;

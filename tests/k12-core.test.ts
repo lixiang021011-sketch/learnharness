@@ -6,11 +6,23 @@ import {
 	k12ResearchBriefProblem,
 	k12ExecutionPolicy,
 	redactK12Identity,
+	emptyK12SkillBands,
 	parseK12ProfileInput,
 	parseK12TaskInput,
 } from "../src/core/k12.ts";
 
 describe("K12 profile input", () => {
+	it("starts all five English strands without a fabricated grade band", () => {
+		assert.deepEqual(Object.keys(emptyK12SkillBands()), [
+			"vocabulary",
+			"grammar",
+			"reading",
+			"writing",
+			"listening",
+		]);
+		for (const band of Object.values(emptyK12SkillBands())) assert.equal(band, null);
+	});
+
 	it("normalizes a valid local profile without changing its teaching settings", () => {
 		const parsed = parseK12ProfileInput({
 			nickname: "  小禾  ",

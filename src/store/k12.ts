@@ -3,14 +3,17 @@ import path from "node:path";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { K12_FILE } from "../../config.ts";
 import {
+	K12_SKILLS,
+	emptyK12SkillBands,
 	parseK12ProfileInput,
 	type K12ProfileInput,
+	type K12SkillBand,
 } from "../core/k12.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 
 export { K12_FILE };
 
-const CURRENT_K12_VERSION = 1;
+const CURRENT_K12_VERSION = 2;
 const TOKEN_TTL_MS = 30 * 60_000;
 const CHILD_TOKEN_TTL_MS = 4 * 60 * 60_000;
 
@@ -18,6 +21,7 @@ export interface K12Profile extends K12ProfileInput {
 	id: string;
 	createdAt: string;
 	updatedAt: string;
+	skills: Record<(typeof K12_SKILLS)[number], K12SkillBand | null>;
 }
 
 interface K12Record {
@@ -25,39 +29,74 @@ interface K12Record {
 	enabled: boolean;
 	pin?: { salt: string; hash: string };
 	authSecret?: string;
-	profiles: K12Profile[];
+	profile?: K12Profile;
 }
 
 function emptyRecord(): K12Record {
-	return { version: CURRENT_K12_VERSION, enabled: false, profiles: [] };
+	return { version: CURRENT_K12_VERSION, enabled: false };
+}
+
+function parseSkillBand(raw: unknown): K12SkillBand | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const value = raw as Partial<K12SkillBand>;
+	if (
+		typeof value.grade !== "number" ||
+		!Number.isInteger(value.grade) ||
+		value.grade < 1 ||
+		value.grade > 9 ||
+		typeof value.basis !== "string" ||
+		typeof value.updatedAt !== "string" ||
+		(value.source !== "model" && value.source !== "parent" && value.source !== "placement")
+	) return null;
+	return {
+		grade: value.grade as K12SkillBand["grade"],
+		basis: value.basis,
+		updatedAt: value.updatedAt,
+		source: value.source,
+	};
+}
+
+function parseStoredProfile(raw: unknown): K12Profile | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const value = raw as Partial<K12Profile>;
+	if (
+		typeof value.id !== "string" ||
+		!/^learner_[A-Za-z0-9_-]+$/.test(value.id) ||
+		typeof value.createdAt !== "string" ||
+		typeof value.updatedAt !== "string"
+	) return null;
+	const profile = parseK12ProfileInput(value);
+	if (!profile.ok) return null;
+	const skills = emptyK12SkillBands();
+	if (value.skills && typeof value.skills === "object" && !Array.isArray(value.skills)) {
+		for (const skill of K12_SKILLS) {
+			skills[skill] = parseSkillBand((value.skills as Record<string, unknown>)[skill]);
+		}
+	}
+	return {
+		id: value.id,
+		...profile.profile,
+		createdAt: value.createdAt,
+		updatedAt: value.updatedAt,
+		skills,
+	};
 }
 
 function readRecord(): K12Record {
 	try {
-		const parsed = JSON.parse(fs.readFileSync(K12_FILE, "utf8")) as Partial<K12Record>;
-		if (parsed.version !== CURRENT_K12_VERSION || !Array.isArray(parsed.profiles)) return emptyRecord();
+		const parsed = JSON.parse(fs.readFileSync(K12_FILE, "utf8")) as Partial<K12Record> & { profiles?: unknown };
+		if (parsed.version !== 1 && parsed.version !== CURRENT_K12_VERSION) return emptyRecord();
+		const profile = parsed.version === 1
+			? (Array.isArray(parsed.profiles)
+				? parsed.profiles.map(parseStoredProfile).find((value): value is K12Profile => value !== null)
+				: undefined)
+			: parseStoredProfile(parsed.profile) ?? undefined;
 		return {
 			version: CURRENT_K12_VERSION,
 			enabled: parsed.enabled === true,
 			...(parsed.pin && typeof parsed.pin.salt === "string" && typeof parsed.pin.hash === "string" ? { pin: parsed.pin } : {}),
 			...(typeof parsed.authSecret === "string" ? { authSecret: parsed.authSecret } : {}),
-			profiles: parsed.profiles.flatMap((raw): K12Profile[] => {
-				if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
-				const value = raw as Partial<K12Profile>;
-				if (
-					typeof value.id !== "string" ||
-					!/^learner_[A-Za-z0-9_-]+$/.test(value.id) ||
-					typeof value.createdAt !== "string" ||
-					typeof value.updatedAt !== "string"
-				) return [];
-				const profile = parseK12ProfileInput(value);
-				return profile.ok ? [{
-					id: value.id,
-					...profile.profile,
-					createdAt: value.createdAt,
-					updatedAt: value.updatedAt,
-				}] : [];
-			}),
+			...(profile ? { profile } : {}),
 		};
 	} catch {
 		return emptyRecord();
@@ -157,16 +196,19 @@ export const k12Store = {
 	verifyChildToken,
 	status(): { enabled: boolean; profileCount: number } {
 		const record = readRecord();
-		return { enabled: record.enabled, profileCount: record.profiles.length };
+		return { enabled: record.enabled, profileCount: record.profile ? 1 : 0 };
 	},
 	listProfiles(): K12Profile[] {
-		return readRecord().profiles;
+		const profile = readRecord().profile;
+		return profile ? [profile] : [];
 	},
-	getProfile(id: string): K12Profile | null {
-		return readRecord().profiles.find((profile) => profile.id === id) ?? null;
+	getProfile(id?: string): K12Profile | null {
+		const profile = readRecord().profile ?? null;
+		return !id || profile?.id === id ? profile : null;
 	},
 	createProfile(raw: unknown): K12Profile {
 		const record = requireEnabled();
+		if (record.profile) throw new Error("Only one K12 learner profile is allowed");
 		const parsed = parseK12ProfileInput(raw);
 		if (!parsed.ok) throw new Error(parsed.error);
 		const now = new Date().toISOString();
@@ -175,28 +217,27 @@ export const k12Store = {
 			...parsed.profile,
 			createdAt: now,
 			updatedAt: now,
+			skills: emptyK12SkillBands(),
 		};
-		writeRecord({ ...record, profiles: [...record.profiles, profile] });
+		writeRecord({ ...record, profile });
 		return profile;
 	},
 	updateProfile(id: string, raw: unknown): K12Profile {
 		const record = requireEnabled();
 		const parsed = parseK12ProfileInput(raw);
 		if (!parsed.ok) throw new Error(parsed.error);
-		const current = record.profiles.find((profile) => profile.id === id);
+		const current = record.profile;
 		if (!current) throw new Error("Profile not found");
+		if (current.id !== id) throw new Error("Profile not found");
 		const updated: K12Profile = { ...current, ...parsed.profile, updatedAt: new Date().toISOString() };
-		writeRecord({
-			...record,
-			profiles: record.profiles.map((profile) => profile.id === id ? updated : profile),
-		});
+		writeRecord({ ...record, profile: updated });
 		return updated;
 	},
 	deleteProfile(id: string): boolean {
 		const record = requireEnabled();
-		const profiles = record.profiles.filter((profile) => profile.id !== id);
-		if (profiles.length === record.profiles.length) return false;
-		writeRecord({ ...record, profiles });
+		if (!record.profile || record.profile.id !== id) return false;
+		const { profile: _profile, ...withoutProfile } = record;
+		writeRecord(withoutProfile);
 		return true;
 	},
 };
