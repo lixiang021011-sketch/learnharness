@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { Chat } from "@/components/chat";
 import { compactionInFlight, getChat, isTurnRunning, k12Store, readSettingsRecord, turnFailure } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { k12InitialPrompt, slotsConfigured } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,7 @@ export default async function K12SessionPage({ params }: { params: Promise<{ id:
 			initialMessages={chat.messages}
 			initialError={turnFailure(chat.id)}
 			initialConfigured={slotsConfigured(record?.models)}
+			initialPrompt={k12InitialPrompt(chat.messages.length)}
 			initiallyInFlight={isTurnRunning(chat.id)}
 			initiallyCompacting={compactionInFlight(chat.id)}
 			childMode

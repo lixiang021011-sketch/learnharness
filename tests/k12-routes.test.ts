@@ -125,6 +125,32 @@ describe("K12 adult band correction", () => {
 });
 
 describe("K12 task creation", () => {
+	it("starts an autonomous English lesson from an optional preference", async () => {
+		const materials = path.join(TMP_DATA, "autonomous-materials");
+		fs.mkdirSync(materials, { recursive: true });
+		writeSettingsRecord({
+			version: 1,
+			agent: { fileAccess: { restricted: true, folders: [materials] } },
+		});
+		const unlocked = await unlock(post("http://test/api/k12/unlock", { pin: "246810" }));
+		const cookie = (unlocked.headers.get("set-cookie") ?? "").split(";", 1)[0]!;
+		const listed = await listProfiles(new Request("http://test/api/k12/profiles", {
+			headers: { cookie },
+		}));
+		const profile = (await listed.json() as { profiles: Array<{ id: string }> }).profiles[0];
+		assert.ok(profile);
+		const response = await createTask(post("http://test/api/k12/tasks", {
+			profileId: profile.id,
+			preference: "动物",
+			kind: "teach",
+		}, cookie));
+		assert.equal(response.status, 201);
+		const body = await response.json() as { id: string };
+		const record = chatStore.getChat(body.id);
+		assert.match(record?.k12?.goal ?? "", /动物/);
+		assert.match(record?.k12?.goal ?? "", /偏好/);
+	});
+
 	it("requires the adult cookie and a restricted approved-material library", async () => {
 		const unauthorized = await createTask(post("http://test/api/k12/tasks", {
 			profileId: "learner_any",
@@ -152,6 +178,10 @@ describe("K12 task creation", () => {
 		assert.equal(updated.status, 200);
 		const profile = { id: existing.id };
 
+		writeSettingsRecord({
+			version: 1,
+			agent: { fileAccess: { restricted: false, folders: [path.join(TMP_DATA, "materials")] } },
+		});
 		const refused = await createTask(post("http://test/api/k12/tasks", {
 			profileId: profile.id,
 			title: "现在进行时",
@@ -183,6 +213,13 @@ describe("K12 task creation", () => {
 			grade: 6,
 			language: "zh",
 			efl: true,
+			skillBands: {
+				vocabulary: null,
+				grammar: null,
+				reading: null,
+				writing: null,
+				listening: null,
+			},
 			taskKind: "teach",
 			goal: "为[local label removed]描述图片中的动作",
 		});
@@ -255,7 +292,7 @@ describe("K12 task creation", () => {
 		const profile = k12Store.listProfiles().find((item) => item.nickname === "学习者");
 		assert.ok(profile);
 		const tasks = chatStore.listChats().filter((chat) => chat.k12?.profileId === profile.id);
-		assert.equal(tasks.length, 1);
+		assert.equal(tasks.length, 2);
 
 		const response = await deleteProfile(
 			new Request(`http://test/api/k12/profiles/${profile.id}`, {
@@ -266,7 +303,7 @@ describe("K12 task creation", () => {
 			{ params: Promise.resolve({ id: profile.id }) },
 		);
 		assert.equal(response.status, 200);
-		assert.equal(chatStore.getChat(tasks[0]!.id), null);
+		for (const task of tasks) assert.equal(chatStore.getChat(task.id), null);
 		assert.equal(k12Store.getProfile(profile.id), null);
 	});
 });

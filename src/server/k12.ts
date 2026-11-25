@@ -3,6 +3,7 @@ import {
 	K12_SKILLS,
 	parseK12TaskInput,
 	redactK12Identity,
+	type K12SkillBands,
 	type K12Skill,
 	type K12SessionSnapshot,
 } from "../core/k12.ts";
@@ -32,13 +33,29 @@ export function createK12Task(profileId: unknown, rawTask: unknown) {
 	if (!profile) throw new K12RequestError("Profile not found", 404);
 	const materialProblem = k12MaterialPolicyProblem();
 	if (materialProblem) throw new K12RequestError(materialProblem);
-	const parsed = parseK12TaskInput(rawTask);
+	const source = rawTask && typeof rawTask === "object" && !Array.isArray(rawTask)
+		? rawTask as Record<string, unknown>
+		: null;
+	const preference = typeof source?.preference === "string" ? source.preference.trim() : "";
+	const automaticTask = source && typeof source.title !== "string" && typeof source.goal !== "string"
+		? {
+			title: preference ? `英语：${preference.slice(0, 48)}` : "英语自动课堂",
+			goal: preference
+				? `把“${preference.slice(0, 200)}”作为今日学习偏好。根据已有分项水平和认知网络主动选择起点、开展摸底与教学；偏好不是硬性课程范围，除非学习者表现出明确兴趣，不要明显离题。`
+				: "根据已有分项水平和认知网络主动选择起点、开展必要的跨年级摸底，并连续开展英语教学与练习。",
+			kind: source.kind ?? "teach",
+		}
+		: rawTask;
+	const parsed = parseK12TaskInput(automaticTask);
 	if (!parsed.ok) throw new K12RequestError(parsed.error);
 	const snapshot: K12SessionSnapshot = {
 		profileId: profile.id,
 		grade: profile.grade,
 		language: profile.language,
 		efl: profile.efl,
+		skillBands: Object.fromEntries(
+			K12_SKILLS.map((skill) => [skill, profile.skills[skill]?.grade ?? null]),
+		) as K12SkillBands,
 		taskKind: parsed.task.kind,
 		goal: redactK12Identity(parsed.task.goal, [profile.nickname, profile.id]),
 	};

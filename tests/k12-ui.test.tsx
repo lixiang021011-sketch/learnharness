@@ -36,8 +36,11 @@ describe("K12 adult portal", () => {
 		assert.match(html, /学习者档案/);
 		assert.match(html, /小禾/);
 		assert.match(html, /六年级/);
-		assert.match(html, /开始学习/);
-		assert.match(html, /开始练习/);
+		assert.match(html, /开始今天的课程/);
+		assert.match(html, /今天想学什么/);
+		assert.match(html, /可以留空/);
+		assert.doesNotMatch(html, /新增学习者/);
+		for (const skill of ["词汇", "语法", "阅读", "写作", "听力"]) assert.match(html, new RegExp(skill));
 	});
 
 	it("shows the material-library blocker before an adult tries to create a task", () => {
@@ -56,7 +59,7 @@ describe("K12 adult portal", () => {
 		/>);
 		assert.match(html, /材料库尚未就绪/);
 		assert.match(html, /Agent → File access/);
-		assert.match(html, /开始学习/);
+		assert.match(html, /开始今天的课程/);
 		assert.match(html, /disabled/);
 	});
 });

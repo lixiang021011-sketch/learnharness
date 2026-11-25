@@ -18,6 +18,8 @@ export interface K12SkillBand {
 	source: K12BandSource;
 }
 
+export type K12SkillBands = Record<K12Skill, K12Grade | null>;
+
 export function emptyK12SkillBands(): Record<K12Skill, K12SkillBand | null> {
 	return {
 		vocabulary: null,
@@ -57,6 +59,7 @@ export interface K12ContextSnapshot {
 	efl: boolean;
 	taskKind: K12TaskKind;
 	goal: string;
+	skillBands?: K12SkillBands;
 }
 
 /** Local-only profile identity plus the immutable teaching configuration
@@ -70,6 +73,12 @@ export interface K12PromptProfile {
 	mode: "k12";
 	efl: boolean;
 	context: string;
+}
+
+export const K12_START_PROMPT = "开始今天的英语课程。";
+
+export function k12InitialPrompt(messageCount: number): string | undefined {
+	return messageCount === 0 ? K12_START_PROMPT : undefined;
 }
 
 function isK12Grade(value: unknown): value is K12Grade {
@@ -127,13 +136,22 @@ export function parseK12TaskInput(raw: unknown): K12TaskParse {
 export function k12ContextInstruction(snapshot: K12ContextSnapshot): string {
 	const language = snapshot.language === "zh" ? "Chinese" : "English";
 	const efl = snapshot.efl ? "enabled (beginner EFL)" : "disabled";
+	const bands = K12_SKILLS.map((skill) => {
+		const grade = snapshot.skillBands?.[skill];
+		return `- ${skill}: ${grade ? `Grade ${grade}` : "unassessed"}`;
+	}).join("\n");
 	return [
 		"## K12 session context",
 		`Grade ${snapshot.grade} (Chinese nine-year compulsory education). Grade is an initial configuration for language and representation, not a measure of ability.`,
+		"Chronological grade controls age-appropriate themes; English strand bands control language difficulty and may cross grades.",
 		`Teaching language: ${language}.`,
 		`Beginner EFL lens: ${efl}.`,
 		`Task type: ${snapshot.taskKind === "teach" ? "teaching" : "practice"}.`,
 		`Adult-approved task goal: ${snapshot.goal}`,
+		"English working bands:",
+		bands,
+		"Continue across units until the child stops or the runtime reports the 30-minute limit. Every non-stop child turn must receive feedback plus the next question or activity. Mixed content is allowed, but each assessed item has one principal strand target. Report exact visited unit IDs and names in the final lesson summary.",
+		"Speaking and pronunciation are out of scope and remain unobserved.",
 	].join("\n");
 }
 

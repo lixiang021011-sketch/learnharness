@@ -5,6 +5,8 @@ import {
 	k12ContextInstruction,
 	k12ResearchBriefProblem,
 	k12ExecutionPolicy,
+	K12_START_PROMPT,
+	k12InitialPrompt,
 	redactK12Identity,
 	emptyK12SkillBands,
 	parseK12ProfileInput,
@@ -71,6 +73,34 @@ describe("K12 profile input", () => {
 });
 
 describe("K12 task context", () => {
+	it("exposes the five strand bands without parent evidence or identity", () => {
+		const context = k12ContextInstruction({
+			grade: 5,
+			language: "zh",
+			efl: true,
+			taskKind: "teach",
+			goal: "自动选择英语内容",
+			skillBands: {
+				vocabulary: 3,
+				grammar: 5,
+				reading: 6,
+				writing: null,
+				listening: null,
+			},
+		});
+		assert.match(context, /vocabulary: Grade 3/);
+		assert.match(context, /grammar: Grade 5/);
+		assert.match(context, /reading: Grade 6/);
+		assert.match(context, /writing: unassessed/);
+		assert.match(context, /listening: unassessed/);
+		assert.doesNotMatch(context, /家长手动纠正|basis/i);
+	});
+
+	it("opens only an empty lesson and preserves later transcripts", () => {
+		assert.equal(k12InitialPrompt(0), K12_START_PROMPT);
+		assert.equal(k12InitialPrompt(2), undefined);
+	});
+
 	it("keeps the saved teaching configuration but omits profile identity from model text", () => {
 		const task = parseK12TaskInput({
 			title: "  现在进行时  ",

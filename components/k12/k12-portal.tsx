@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { LockKeyholeIcon, LogOutIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import type { K12Grade, K12Language } from "@/src/core";
+import { LockKeyholeIcon, LogOutIcon, Trash2Icon } from "lucide-react";
+import type { K12Grade, K12Language, K12Skill, K12SkillBand } from "@/src/core";
 
 export interface K12PortalStatus {
 	enabled: boolean;
@@ -19,6 +19,7 @@ export interface K12ProfileView {
 	efl: boolean;
 	createdAt: string;
 	updatedAt: string;
+	skills?: Record<K12Skill, K12SkillBand | null>;
 }
 
 export interface K12TaskView {
@@ -46,6 +47,14 @@ const GRADE_LABELS: Record<K12Grade, string> = {
 	9: "九年级",
 };
 
+const SKILL_LABELS: Record<K12Skill, string> = {
+	vocabulary: "词汇",
+	grammar: "语法",
+	reading: "阅读",
+	writing: "写作",
+	listening: "听力",
+};
+
 const inputClass = "min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground";
 const primaryClass = "rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-40";
 const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent disabled:opacity-40";
@@ -71,9 +80,8 @@ export function K12Portal({
 	const [busy, setBusy] = useState(false);
 	const [pin, setPin] = useState("");
 	const [pinConfirm, setPinConfirm] = useState("");
-	const [newProfileOpen, setNewProfileOpen] = useState(initialProfiles.length === 0);
 	const [profileDraft, setProfileDraft] = useState({ nickname: "", grade: 3 as K12Grade, language: "zh" as K12Language, efl: false });
-	const [taskDraft, setTaskDraft] = useState({ title: "", goal: "", kind: "teach" as "teach" | "practice" });
+	const [preference, setPreference] = useState("");
 	const [editRequest, setEditRequest] = useState(0);
 	const profileEditorRef = useRef<HTMLFormElement>(null);
 	const nicknameInputRef = useRef<HTMLInputElement>(null);
@@ -83,14 +91,8 @@ export function K12Portal({
 		[profiles, selectedId],
 	);
 
-	function startNewProfile() {
-		setNewProfileOpen(true);
-		setProfileDraft({ nickname: "", grade: 3, language: "zh", efl: false });
-	}
-
 	function editProfile(profile: K12ProfileView) {
 		setSelectedId(profile.id);
-		setNewProfileOpen(false);
 		setProfileDraft({
 			nickname: profile.nickname,
 			grade: profile.grade,
@@ -204,7 +206,7 @@ export function K12Portal({
 
 	async function saveProfile(event: React.FormEvent) {
 		event.preventDefault();
-		const editing = Boolean(selected && !newProfileOpen);
+		const editing = Boolean(selected);
 		const response = await request(editing ? `/api/k12/profiles/${encodeURIComponent(selected!.id)}` : "/api/k12/profiles", {
 			method: editing ? "PUT" : "POST",
 			headers: { "content-type": "application/json" },
@@ -218,7 +220,6 @@ export function K12Portal({
 		setProfiles(next);
 		setSelectedId(saved.id);
 		setStatus((current) => ({ ...current, profileCount: next.length }));
-		setNewProfileOpen(false);
 	}
 
 	async function removeSelectedProfile() {
@@ -237,16 +238,33 @@ export function K12Portal({
 		setStatus((current) => ({ ...current, profileCount: next.length }));
 	}
 
-	async function startTask(kind: "teach" | "practice") {
+	async function startToday() {
 		if (!selected || materialProblem) return;
 		const response = await request("/api/k12/tasks", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ ...taskDraft, kind, profileId: selected.id }),
+			body: JSON.stringify({ preference, kind: "teach", profileId: selected.id }),
 		});
 		if (!response) return;
 		const task = await response.json() as { id: string };
 		window.location.href = `/k12/session/${encodeURIComponent(task.id)}`;
+	}
+
+	async function correctBand(skill: K12Skill, value: string) {
+		const response = await request(`/api/k12/bands?skill=${encodeURIComponent(skill)}`, value === ""
+			? {
+				method: "DELETE",
+				headers: { "content-type": "application/json" },
+			}
+			: {
+				method: "PATCH",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ skill, grade: Number(value), basis: "家长手动纠正" }),
+			});
+		if (!response) return;
+		const body = await response.json() as { profile: K12ProfileView };
+		setProfiles([body.profile]);
+		setSelectedId(body.profile.id);
 	}
 
 	async function lock() {
@@ -331,9 +349,6 @@ export function K12Portal({
 					<aside className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
 						<div className="flex items-center justify-between">
 							<h2 className="font-title text-2xl">学习者档案</h2>
-							<button type="button" aria-label="新增学习者" className="rounded-md p-2 hover:bg-accent" onClick={startNewProfile}>
-								<PlusIcon className="size-4" />
-							</button>
 						</div>
 						{profiles.length === 0 && <p className="text-sm text-muted-foreground">先建立一个学习者档案。</p>}
 						{profiles.map((profile) => {
@@ -362,11 +377,10 @@ export function K12Portal({
 					</aside>
 
 					<div className="flex min-w-0 flex-col gap-6">
-						{(newProfileOpen || selected) && (
+						{(profiles.length === 0 || selected) && (
 							<form ref={profileEditorRef} onSubmit={saveProfile} className="grid gap-4 rounded-xl border border-border bg-card p-5 md:grid-cols-2">
 								<div className="md:col-span-2 flex items-center justify-between">
-									<h2 className="font-title text-2xl">{selected && !newProfileOpen ? "编辑档案" : "新建档案"}</h2>
-									{selected && <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => newProfileOpen ? editProfile(selected) : startNewProfile()}>{newProfileOpen ? "编辑当前档案" : "新建档案"}</button>}
+									<h2 className="font-title text-2xl">{selected ? "编辑档案" : "新建档案"}</h2>
 								</div>
 								<label className="flex flex-col gap-1 text-sm">本地昵称
 									<input ref={nicknameInputRef} className={inputClass} value={profileDraft.nickname} onChange={(event) => setProfileDraft({ ...profileDraft, nickname: event.target.value })} maxLength={40} required />
@@ -388,27 +402,57 @@ export function K12Portal({
 									启用 beginner EFL 专项规则
 								</label>
 								<div className="md:col-span-2 flex flex-wrap gap-2">
-									<button className={primaryClass} disabled={busy}>{selected && !newProfileOpen ? "保存档案" : "建立档案"}</button>
-									{selected && !newProfileOpen && <button type="button" className="rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10" onClick={() => void removeSelectedProfile()} disabled={busy}><Trash2Icon className="mr-1 inline size-4" />删除档案及全部记录</button>}
+									<button className={primaryClass} disabled={busy}>{selected ? "保存档案" : "建立档案"}</button>
+									{selected && <button type="button" className="rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10" onClick={() => void removeSelectedProfile()} disabled={busy}><Trash2Icon className="mr-1 inline size-4" />删除档案及全部记录</button>}
 								</div>
 							</form>
 						)}
 
 						{selected && (
+							<section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
+								<div>
+									<h2 className="font-title text-2xl">英语分项起点</h2>
+									<p className="mt-1 text-sm text-muted-foreground">模型根据课堂证据持续更新。家长可在课间纠正年级档，或重置为未评估并重新摸底。</p>
+								</div>
+								<div className="grid gap-2 sm:grid-cols-2">
+									{(["vocabulary", "grammar", "reading", "writing", "listening"] as const).map((skill) => (
+										<label key={skill} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+											<span>{SKILL_LABELS[skill]}</span>
+											<select
+												aria-label={`${SKILL_LABELS[skill]}年级档`}
+												className={inputClass}
+												value={selected.skills?.[skill]?.grade ?? ""}
+												onChange={(event) => void correctBand(skill, event.target.value)}
+												disabled={busy}
+											>
+												<option value="">未评估</option>
+												{Object.entries(GRADE_LABELS).map(([grade, label]) => <option key={grade} value={grade}>{label}</option>)}
+											</select>
+										</label>
+									))}
+								</div>
+							</section>
+						)}
+
+						{selected && (
 							<section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
 								<div>
-									<h2 className="font-title text-2xl">开始任务</h2>
-									<p className="mt-1 text-sm text-muted-foreground">任务可以是一篇文章、一个语法点、一类题型，也可以是整门学科。使用 File access 中的成人批准材料库。</p>
+									<h2 className="font-title text-2xl">开始今天的课程</h2>
+									<p className="mt-1 text-sm text-muted-foreground">LH 会根据分项起点和认知网络决定学什么、先摸底还是直接教学，并连续推进到孩子停止或 30 分钟结束。</p>
 								</div>
-								<label className="flex flex-col gap-1 text-sm">任务名称
-									<input className={inputClass} value={taskDraft.title} onChange={(event) => setTaskDraft({ ...taskDraft, title: event.target.value })} maxLength={120} placeholder="例如：现在进行时" required />
-								</label>
-								<label className="flex flex-col gap-1 text-sm">目标
-									<textarea className={`${inputClass} min-h-24 resize-y`} value={taskDraft.goal} onChange={(event) => setTaskDraft({ ...taskDraft, goal: event.target.value })} maxLength={4000} placeholder="描述孩子本节课应能理解、应用或完成什么。" required />
+								<label className="flex flex-col gap-1 text-sm">今天想学什么？
+									<input
+										data-testid="k12-topic-preference"
+										className={inputClass}
+										value={preference}
+										onChange={(event) => setPreference(event.target.value)}
+										maxLength={200}
+										placeholder="例如：动物、过去时。可以留空，由 LH 决定。"
+									/>
+									<span className="text-xs text-muted-foreground">这里只是偏好，不是固定范围；留空时 LH 自动选择。</span>
 								</label>
 								<div className="flex flex-wrap gap-2">
-									<button type="button" className={primaryClass} onClick={() => void startTask("teach")} disabled={busy || Boolean(materialProblem) || !taskDraft.title.trim() || !taskDraft.goal.trim()}>开始学习</button>
-									<button type="button" className={secondaryClass} onClick={() => void startTask("practice")} disabled={busy || Boolean(materialProblem) || !taskDraft.title.trim() || !taskDraft.goal.trim()}>开始练习</button>
+									<button data-testid="k12-start-today" type="button" className={primaryClass} onClick={() => void startToday()} disabled={busy || Boolean(materialProblem)}>开始今天的课程</button>
 								</div>
 							</section>
 						)}

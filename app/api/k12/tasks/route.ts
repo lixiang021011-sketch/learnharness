@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 		title?: unknown;
 		goal?: unknown;
 		kind?: unknown;
+		preference?: unknown;
 	} | null;
 	try {
 		const task = createK12Task(body?.profileId, body);
