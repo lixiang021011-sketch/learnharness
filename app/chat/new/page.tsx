@@ -1,6 +1,7 @@
 import { NewSession } from "@/components/new-session";
 import { readSettingsRecord } from "@/src/server";
 import { slotsConfigured } from "@/src/core";
+import { requireAdultPageAccess } from "@/app/k12-guard.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function NewSessionPage({
 }: {
 	searchParams: Promise<{ mode?: string }>;
 }) {
+	await requireAdultPageAccess();
 	const { mode } = await searchParams;
 	return (
 		<NewSession

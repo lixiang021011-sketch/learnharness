@@ -21,6 +21,11 @@
 
 [The theory of learning and teaching](teaching-methodology.md) is the owner's theory underlying the teaching method. It is not a runtime specification or evidence of measured learning outcomes.
 
+[K12 mode](k12-mode.md) documents the supervised K12 task workflow, adult PIN
+and data controls, child surface and runtime boundaries. Its canonical
+pedagogical specification is
+[K–12 teaching methodology](k12-teaching-methodology.md).
+
 ## History
 
 [Archived design documents](archive/README.md) preserve earlier plans and decisions. They are not current specifications or instructions for development.

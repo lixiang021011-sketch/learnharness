@@ -1,6 +1,6 @@
 import { chainsForSelection, formatChainLine } from "@/src/core";
 import { newGraphContextMessage, type GraphContextPick } from "@/src/core";
-import { compactionInFlight, createChat, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "@/src/server";
+import { adultAuthorized, compactionInFlight, createChat, isTurnRunning, k12Store, listChats, readSettingsRecord, stores, titleFromPrompt, unauthorized } from "@/src/server";
 import type { ChatListItem } from "@/src/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
@@ -10,7 +10,8 @@ import type { ChatListItem } from "@/src/core";
  *  count — the sidebar's Background agents section is their channel now
  *  (a running spinner per row would double-signal them), so busy means
  *  exactly "a teach turn is in flight". */
-export async function GET() {
+export async function GET(request?: Request) {
+	if (k12Store.status().enabled && (!request || !adultAuthorized(request))) return unauthorized();
 	const chats: ChatListItem[] = listChats().map((c) => ({
 		...c,
 		busy: isTurnRunning(c.id),
@@ -20,6 +21,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+	if (k12Store.status().enabled && !adultAuthorized(req)) return unauthorized();
 	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown };
 	const title = typeof body.title === "string" ? body.title : "";
 	// Practice sessions (owner, 2026-10-04): kind "practice" marks the

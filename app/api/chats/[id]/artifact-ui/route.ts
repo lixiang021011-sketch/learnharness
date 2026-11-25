@@ -10,12 +10,13 @@
  * { input: { messageId, inverted } } or targets no demo/visual steer.
  */
 import { setSteerUiInverted, type SteerDetails } from "@/src/core";
-import { getChat, stores } from "@/src/server";
+import { authorizedForK12Chat, getChat, stores, unauthorized } from "@/src/server";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
 	const chat = getChat(id);
 	if (!chat) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	if (chat.k12 && !authorizedForK12Chat(req, id)) return unauthorized();
 
 	const body = (await req.json().catch(() => null)) as { input?: unknown } | null;
 	const input = body?.input as { messageId?: unknown; inverted?: unknown } | null | undefined;

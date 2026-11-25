@@ -274,6 +274,7 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	childMode = false,
 }: {
 	chatId: string;
 	title: string;
@@ -297,6 +298,9 @@ export function Chat({
 	 *  it (BYOK, owner 2026-09-22). The server gate stays the truth; this
 	 *  only decides whether the pill rides the composer. */
 	initialConfigured?: boolean;
+	/** The dedicated K12 child surface: hide adult chrome while reusing the
+	 *  ordinary teaching/practice transcript, question docks and persistence. */
+	childMode?: boolean;
 }) {
 	// Reattach plumbing (background-turn runner wave): the hook holds the
 	// settled terminal's callback — a stable ref assigned below, once
@@ -315,7 +319,11 @@ export function Chat({
 	const controller = useOptionalInteractionLayers();
 	const sessionFindScopeRef = useRef<HTMLDivElement | null>(null);
 	const pathname = usePathname();
-	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === `/chat/${encodeURIComponent(chatId)}`, viewKey: chatId, bodyRef: sessionFindScopeRef });
+	const surfaceTarget = usePageSurfaceBoundary({
+		active: pathname === `/chat/${encodeURIComponent(chatId)}` || pathname === `/k12/session/${encodeURIComponent(chatId)}`,
+		viewKey: chatId,
+		bodyRef: sessionFindScopeRef,
+	});
 	const { manager: pluginManager } = usePlugins();
 	const [, submissionChanged] = useState(0);
 	const [preparationError, setPreparationError] = useState<string>();
@@ -1658,7 +1666,32 @@ export function Chat({
 						if (renaming && e.target !== titleInputRef.current) titleInputRef.current?.blur();
 					}}
 				>
-					{renaming ? (
+					{childMode ? (
+						<>
+							<span data-plugin-chrome-title className="lh-no-drag min-w-0 max-w-[75%] truncate font-title text-3xl tracking-tight">
+								{titleText}
+							</span>
+							<div className="min-w-4 flex-1" aria-hidden="true" />
+							<button
+								type="button"
+								data-testid="k12-end-lesson"
+								onClick={() => {
+									void (async () => {
+										await fetch("/api/activity/abort", {
+											method: "POST",
+											headers: { "content-type": "application/json" },
+											body: JSON.stringify({ kind: "turn", id: chatId }),
+										}).catch(() => undefined);
+										await fetch("/api/k12/session/end", { method: "POST" }).catch(() => undefined);
+										router.push("/k12");
+									})();
+								}}
+								className="lh-no-drag shrink-0 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-accent"
+							>
+								结束课程
+							</button>
+						</>
+					) : renaming ? (
 						<>
 							<input
 								ref={titleInputRef}
@@ -1715,7 +1748,7 @@ export function Chat({
 					{/* The plan chip (owner, plan-placement round): session-level
 					    structure beside the phase chip — access to the full-DAG popup
 					    at every width; the marginalia is the wide-screen glance view. */}
-					{planTree && (
+					{!childMode && planTree && (
 						<Hint label="Open the full plan" side="bottom">
 <button
 							type="button"
@@ -1738,10 +1771,10 @@ export function Chat({
 					{/* Practice (owner, 2026-10-04): the coverage ring hides —
 				    practice never extracts, so an ever-filling ring with no
 				    run behind it would lie. */}
-					{kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
+					{!childMode && kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
 					{/* Practice sessions: no phase arc — a quiet Practice tag
 					    instead of the phase chip. */}
-					{kind === "practice" ? (
+					{!childMode && (kind === "practice" ? (
 						<span
 							data-testid="phase-chip"
 							data-phase="practice"
@@ -1753,11 +1786,11 @@ export function Chat({
 						</span>
 					) : (
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
-					)}
-					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
+					))}
+					{!childMode && <PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />}
 				</TopBar>
 
-				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
+				{!childMode && <SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />}
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
@@ -2101,7 +2134,7 @@ export function Chat({
 					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
-					setupCta={
+					setupCta={childMode ? undefined :
 						zeroKeys ? (
 							<ZeroKeysPill onOpen={() => setSetupOpen(true)} />
 						) : (
@@ -2119,6 +2152,7 @@ export function Chat({
 							)
 						)
 					}
+					showStats={!childMode}
 					composer={
 						<ChatSessionComposer
 							// Stop aborts ANY in-flight turn (stream-reattach wave): the
@@ -2421,6 +2455,7 @@ export function DockOverlay({
 	dictationCancel,
 	setupCta,
 	queuedSteers,
+	showStats = true,
 }: {
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
@@ -2496,6 +2531,7 @@ export function DockOverlay({
 	/** The persistent setup CTA (BYOK, owner 2026-09-22): the same pill
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
+	showStats?: boolean;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const { isAtBottom, scrollToBottom, scrollRef } = useStickToBottomContext();
@@ -3011,7 +3047,7 @@ export function DockOverlay({
 					{/* The stats row: beneath the composer/question shell, not
 					    flush to the screen bottom — static height, outside the
 					    morphing shell so it never joins a height animation. */}
-					<StatsBar
+					{showStats && <StatsBar
 						turns={turns}
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
@@ -3019,7 +3055,7 @@ export function DockOverlay({
 						dictationSlot={dictationSlot}
 						chatId={chatId}
 						onModelChange={onModelChange}
-					/>
+					/>}
 					{/* The scroll-down disc (moved here from the Conversation,
 					    owner refinement round 2026-09-24): anchored to the BLOCK's
 					    top edge — above the composer shell AND the stats row, in

@@ -17,7 +17,7 @@
  * Extraction abort is idempotent by design (aborting with nothing in
  * flight is success — the blob is gone either way) -> 200.
  */
-import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn } from "@/src/server";
+import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn, adultAuthorized, authorizedForK12Chat, getChat, stores, unauthorized } from "@/src/server";
 
 export async function POST(req: Request) {
 	let body: unknown;
@@ -32,6 +32,12 @@ export async function POST(req: Request) {
 	}
 	if (!/^[A-Za-z0-9:_-]+$/.test(id)) {
 		return Response.json({ error: "Invalid id" }, { status: 400 });
+	}
+	if (kind === "plugin-worker") {
+		if (!adultAuthorized(req)) return unauthorized();
+	} else {
+		const chatId = kind === "job" ? stores.jobStore.getJob(id)?.chatId : id;
+		if (chatId && getChat(chatId)?.k12 && !authorizedForK12Chat(req, chatId)) return unauthorized();
 	}
 
 	if (kind === "job") {

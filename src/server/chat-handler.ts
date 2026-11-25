@@ -77,6 +77,10 @@ import {
 } from "../core/input-events.ts";
 import { steerDelivered } from "../core/contracts.ts";
 import type {CallUsage} from "../core/contracts.ts";
+import { k12ExecutionPolicy, k12ResearchBriefProblem } from "../core/k12.ts";
+import { k12Store } from "../store/k12.ts";
+import { k12SameLearnerHistory } from "./k12.ts";
+import { authorizedForK12Chat } from "./k12-auth.ts";
 
 /**
  * One chat turn over the server-owned native record. Framework-free (plain
@@ -194,6 +198,10 @@ export async function handleChatRequest(
 	}
 	const chatId = typeof body.chatId === "string" ? body.chatId : "";
 	if (!chatId) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	const accessRecord = stores.chatStore.getChat(chatId);
+	if (accessRecord?.k12 && !authorizedForK12Chat(req, chatId)) {
+		return Response.json({ error: "K12 session authorization required" }, { status: 401 });
+	}
 	let input: TurnInput;
 	try {
 		input = parseChatInput(body.input);
@@ -285,6 +293,17 @@ export async function handleChatInput(
 	// write-ahead persist (nothing durable changes), and every downstream
 	// resolution (jobs/extraction gate per-need on their own tiers).
 	const effective = effectiveSettings();
+	const k12History = record.k12 ? k12SameLearnerHistory(record.k12.profileId, record.id) : null;
+	const k12Policy = k12ExecutionPolicy(record.k12, effective.agent.tools, k12History);
+	const k12Profile = record.k12 ? k12Store.getProfile(record.k12.profileId) : null;
+	const k12GuardInput: ((kind: string, input: unknown) => string | null) | undefined = k12Policy
+		? (kind, input) => {
+				if (kind !== "research" || !input || typeof input !== "object") return null;
+				const research = input as { question?: unknown; context?: unknown };
+				const brief = [research.question, research.context].filter((value): value is string => typeof value === "string").join("\n");
+				return k12ResearchBriefProblem(brief, [k12Profile?.nickname ?? "", record.k12?.profileId ?? ""]);
+			}
+		: undefined;
 	const conversation = resolveConversationSpec(record.settings, effective.models.strong);
 	if (!conversation) {
 		const envelope = modelsNotConfigured(["strong"]);
@@ -364,7 +383,11 @@ export async function handleChatInput(
 	const modelIdForCompaction = `${conversationEngine.model.provider}:${conversationEngine.model.id}`;
 	const contextWindow = catalogContextLimits().get(modelIdForCompaction);
 	const thresholdTokens = effectiveThresholdTokens(effective.compaction?.thresholdTokens, contextWindow);
-	const systemPromptTokens = Math.ceil(composeInstructions(record.kind === "practice" ? "practice" : "teacher").length / 4);
+	const systemPromptTokens = Math.ceil(composeInstructions(
+		record.kind === "practice" ? "practice" : "teacher",
+		effective.agent.prompts,
+		k12Policy?.promptProfile,
+	).length / 4);
 	const estimateModel = effective.compaction.includeReasoning ? conversationEngine.model : undefined;
 	const fitsSideContext = (messages: readonly LhMessage[]) => {
 		const live = messages.filter((message) => (message as { role: string }).role !== "system");
@@ -717,7 +740,7 @@ export async function handleChatInput(
 			return asAgentMessages(updates);
 		},
 		onUsage: collectUsage,
-		toolToggles: effective.agent.tools,
+		toolToggles: k12Policy?.toolToggles ?? effective.agent.tools,
 		// Debug (owner, 2026-10-04): teacher/prober raw provider events under
 		// LH_PROVIDER_EVENTS=1 (provider-events.ts); no-op otherwise.
 		chatId,
@@ -725,6 +748,7 @@ export async function handleChatInput(
 		// point as the tool delta — the agent layer composes the system
 		// prompt fresh per turn, swapping in any enabled override segments.
 		promptSwitches: effective.agent.prompts,
+		...(k12Policy ? { promptProfile: k12Policy.promptProfile } : {}),
 	};
 	// PRACTICE BRANCH (owner design, 2026-10-04): a kind:"practice"
 	// session builds the practitioner from turn 1 — no prober→teacher
@@ -752,8 +776,9 @@ export async function handleChatInput(
 							jobStore: stores.jobStore,
 							spawn: (job, input) => void jobRunner.runJob(job.id, input),
 							searchAvailable,
+							guardInput: k12GuardInput,
 						},
-						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+						...(graphToolsEnabled(effective) && !k12Policy ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
 					},
 					agentOpts,
 				)
@@ -767,6 +792,7 @@ export async function handleChatInput(
 						// The registry drop's signal (2026-09-20): no live engine
 						// = no research tool in the teacher's registry.
 						searchAvailable,
+						guardInput: k12GuardInput,
 					},
 					agentOpts,
 				)
@@ -781,10 +807,11 @@ export async function handleChatInput(
 						jobStore: stores.jobStore,
 						spawn: (job, input) => void jobRunner.runJob(job.id, input),
 						searchAvailable,
+						guardInput: k12GuardInput,
 						// The map reader (wave 7): the prober reads the learner's
 						// knowledge graph through tools when the gate opens —
 						// graph master switch AND the agent.graphTools toggle.
-						...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore } : {}),
+						...(graphToolsEnabled(effective) && !k12Policy ? { graphStore: stores.graphStore } : {}),
 					},
 					agentOpts,
 				);
@@ -884,7 +911,7 @@ export async function handleChatInput(
 				// PRACTICE (owner, 2026-10-04): practice sessions write nothing —
 				// no extraction, no graph, no coverage (v1: the session itself
 				// is the deliverable).
-				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && extractionEnabled(effective.graph)) {
+				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && !k12Policy && extractionEnabled(effective.graph)) {
 					// Fresh per-turn read of the graph section's chunk budget
 					// (extraction-UX redesign, 2026-09-24): the trigger compares
 					// against it and the pipeline's batches share it.
@@ -932,6 +959,7 @@ export async function handleChatInput(
 						const kickModelId = `${kickEngine.model.provider}:${kickEngine.model.id}`;
 						const freshRecord = stores.chatStore.getChat(chatId);
 						if (!freshRecord) return null;
+						const freshK12 = k12ExecutionPolicy(freshRecord.k12, fresh.agent.tools);
 						return {
 							chatStore: stores.chatStore,
 							engine: kickEngine,
@@ -943,7 +971,11 @@ export async function handleChatInput(
 								fresh.compaction?.thresholdTokens,
 								catalogContextLimits().get(kickModelId),
 							),
-							systemPromptTokens: Math.ceil(composeInstructions(freshRecord.kind === "practice" ? "practice" : "teacher").length / 4),
+							systemPromptTokens: Math.ceil(composeInstructions(
+								freshRecord.kind === "practice" ? "practice" : "teacher",
+								fresh.agent.prompts,
+								freshK12?.promptProfile,
+							).length / 4),
 						};
 					}, chatId);
 			},

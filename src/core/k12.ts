@@ -1,0 +1,168 @@
+/** Browser-safe K12 contracts and validation. Runtime-only persistence and
+ *  authorization stay in the server/store layers. */
+
+export const K12_GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+export type K12Grade = (typeof K12_GRADES)[number];
+
+export const K12_LANGUAGES = ["zh", "en"] as const;
+export type K12Language = (typeof K12_LANGUAGES)[number];
+
+export interface K12ProfileInput {
+	nickname: string;
+	grade: K12Grade;
+	language: K12Language;
+	efl: boolean;
+}
+
+export type K12ProfileParse =
+	| { ok: true; profile: K12ProfileInput }
+	| { ok: false; error: string };
+
+export type K12TaskKind = "teach" | "practice";
+
+export interface K12TaskInput {
+	title: string;
+	goal: string;
+	kind: K12TaskKind;
+}
+
+export type K12TaskParse =
+	| { ok: true; task: K12TaskInput }
+	| { ok: false; error: string };
+
+export interface K12ContextSnapshot {
+	grade: K12Grade;
+	language: K12Language;
+	efl: boolean;
+	taskKind: K12TaskKind;
+	goal: string;
+}
+
+/** Local-only profile identity plus the immutable teaching configuration
+ *  stored on a K12 task. `k12ContextInstruction` deliberately accepts only
+ *  the identity-free subset. */
+export interface K12SessionSnapshot extends K12ContextSnapshot {
+	profileId: string;
+}
+
+export interface K12PromptProfile {
+	mode: "k12";
+	efl: boolean;
+	context: string;
+}
+
+function isK12Grade(value: unknown): value is K12Grade {
+	return typeof value === "number" && (K12_GRADES as readonly number[]).includes(value);
+}
+
+export function parseK12ProfileInput(raw: unknown): K12ProfileParse {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return { ok: false, error: "profile must be an object" };
+	}
+	const value = raw as Record<string, unknown>;
+	if (typeof value.nickname !== "string" || !value.nickname.trim() || value.nickname.trim().length > 40) {
+		return { ok: false, error: "nickname must be a non-empty string of at most 40 characters" };
+	}
+	if (!isK12Grade(value.grade)) {
+		return { ok: false, error: "grade must be an integer from 1 to 9" };
+	}
+	if (value.language !== "zh" && value.language !== "en") {
+		return { ok: false, error: 'language must be "zh" or "en"' };
+	}
+	if (typeof value.efl !== "boolean") {
+		return { ok: false, error: "efl must be a boolean" };
+	}
+	return {
+		ok: true,
+		profile: {
+			nickname: value.nickname.trim(),
+			grade: value.grade,
+			language: value.language,
+			efl: value.efl,
+		},
+	};
+}
+
+export function parseK12TaskInput(raw: unknown): K12TaskParse {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return { ok: false, error: "task must be an object" };
+	}
+	const value = raw as Record<string, unknown>;
+	const title = typeof value.title === "string" ? value.title.trim() : "";
+	const goal = typeof value.goal === "string" ? value.goal.trim() : "";
+	if (!title || title.length > 120) {
+		return { ok: false, error: "title must be a non-empty string of at most 120 characters" };
+	}
+	if (!goal || goal.length > 4000) {
+		return { ok: false, error: "goal must be a non-empty string of at most 4000 characters" };
+	}
+	if (value.kind !== "teach" && value.kind !== "practice") {
+		return { ok: false, error: 'kind must be "teach" or "practice"' };
+	}
+	return { ok: true, task: { title, goal, kind: value.kind } };
+}
+
+/** Model-facing context. Identity fields are deliberately absent by shape. */
+export function k12ContextInstruction(snapshot: K12ContextSnapshot): string {
+	const language = snapshot.language === "zh" ? "Chinese" : "English";
+	const efl = snapshot.efl ? "enabled (beginner EFL)" : "disabled";
+	return [
+		"## K12 session context",
+		`Grade ${snapshot.grade} (Chinese nine-year compulsory education). Grade is an initial configuration for language and representation, not a measure of ability.`,
+		`Teaching language: ${language}.`,
+		`Beginner EFL lens: ${efl}.`,
+		`Task type: ${snapshot.taskKind === "teach" ? "teaching" : "practice"}.`,
+		`Adult-approved task goal: ${snapshot.goal}`,
+	].join("\n");
+}
+
+/** Best-effort runtime check for known local identity. It is one layer, not a
+ *  guarantee of anonymity; the model context never carries those identifiers. */
+export function k12ResearchBriefProblem(brief: string, privateIdentifiers: readonly string[]): string | null {
+	const normalized = brief.toLocaleLowerCase();
+	for (const identifier of privateIdentifiers) {
+		const value = identifier.trim().toLocaleLowerCase();
+		if (value && normalized.includes(value)) {
+			return "Research request contains local profile information. Remove names and identifiers and retry with subject-only wording.";
+		}
+	}
+	return null;
+}
+
+export function redactK12Identity(text: string, privateIdentifiers: readonly string[]): string {
+	let output = text;
+	for (const identifier of privateIdentifiers) {
+		const value = identifier.trim();
+		if (!value) continue;
+		output = output.replace(new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[local label removed]");
+	}
+	return output;
+}
+
+export interface K12ExecutionPolicy {
+	promptProfile: K12PromptProfile;
+	toolToggles: Record<string, boolean>;
+	allowGraphTools: false;
+	allowExtraction: false;
+}
+
+/** Runtime policy for a K12 task. Research is an explicit K12 requirement,
+ *  while graph evidence and graph extraction are isolated from adult data. */
+export function k12ExecutionPolicy(
+	snapshot: K12SessionSnapshot | undefined,
+	adultToolToggles: Record<string, boolean>,
+	sameLearnerHistory?: string | null,
+): K12ExecutionPolicy | null {
+	if (!snapshot) return null;
+	const baseContext = k12ContextInstruction(snapshot);
+	return {
+		promptProfile: {
+			mode: "k12",
+			efl: snapshot.efl,
+			context: sameLearnerHistory?.trim() ? `${baseContext}\n\n${sameLearnerHistory.trim()}` : baseContext,
+		},
+		toolToggles: { ...adultToolToggles, research: true },
+		allowGraphTools: false,
+		allowExtraction: false,
+	};
+}

@@ -1,4 +1,4 @@
-import { isTurnRunning, listJobs } from "@/src/server";
+import { authorizedForK12Chat, getChat, isTurnRunning, listJobs, unauthorized } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +19,7 @@ export async function GET(req: Request) {
 	if (!/^[A-Za-z0-9_-]+$/.test(chatId)) {
 		return Response.json({ error: "Invalid chatId" }, { status: 400 });
 	}
+	const chat = getChat(chatId);
+	if (chat?.k12 && !authorizedForK12Chat(req, chatId)) return unauthorized();
 	return Response.json({ jobs: listJobs(chatId), turnInFlight: isTurnRunning(chatId) });
 }

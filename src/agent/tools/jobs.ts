@@ -30,6 +30,10 @@ export interface JobToolContext {
 	 *  Research dispatch does not depend on it: web_fetch is keyless and
 	 *  web_search reports a missing provider as a recoverable tool result. */
 	searchAvailable?: () => boolean;
+	/** Optional per-session admission check. Returning text refuses the tool
+	 *  call before a job record is created, so the model can correct it in
+	 *  the same turn. */
+	guardInput?: (kind: JobRecord["kind"], input: ResearchInput | DemoInput | VisualInput | PdfInput) => string | null;
 }
 
 export const researchInputSchema = Type.Object({
@@ -101,6 +105,8 @@ function dispatch(
 	ack: string,
 	input: ResearchInput | DemoInput | VisualInput | PdfInput,
 ): string {
+	const refused = ctx.guardInput?.(kind, input);
+	if (refused) throw new Error(refused);
 	const existing = ctx.jobStore.findJobByToolCallId(ctx.chatId, toolCallId);
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
 	if (!existing) ctx.spawn(job, input);

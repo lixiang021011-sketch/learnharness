@@ -45,6 +45,7 @@ export interface PracticeToolContext {
 	 *  Each absent context (tests) = absent from the registry. */
 	graph?: GraphToolContext;
 	jobs?: JobToolContext;
+	guardInput?: JobToolContext["guardInput"];
 }
 
 /** TURN-SCOPED GATE STATE (the BKT incident, 2026-10-05): the gates used
@@ -200,7 +201,7 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 	// the prober's map readers when the settings gate opened. None are
 	// toggle-filtered: problem/conclude are the session; these are
 	// exceptions the doctrine says to reach for rarely.
-	const jobs = ctx.jobs ? jobTools(ctx.jobs) : null;
+	const jobs = ctx.jobs ? jobTools({ ...ctx.jobs, guardInput: ctx.guardInput }) : null;
 	// healToolRecord (owner, 2026-10-09 — the whitehead generalization):
 	// the standard argument heal over the WHOLE registry. problem/conclude
 	// keep their own (target-normalizing) prepareArguments as the composed

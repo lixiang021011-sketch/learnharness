@@ -42,6 +42,11 @@ const PROMPTS_DIR = path.join(PATHS.root, "src", "agent", "prompts");
  *  (practice has no such tools). */
 const PRACTICE_SHARED_FRAGMENTS = ["10-voice.md", "15-accuracy.md", "16-mental-model.md", "35-side-conversations.md", "40-formatting.md"];
 
+/** K12 keeps only source-compatible accuracy, side-conversation provenance
+ *  and formatting mechanics from the shared appendix. Adult voice, graph
+ *  mental-model and confidence doctrines are intentionally replaced. */
+const K12_SHARED_FRAGMENTS = ["15-accuracy.md", "35-side-conversations.md", "40-formatting.md"];
+
 /** Absolute path for an override file (unchecked — validate first). */
 function overrideFileFor(segmentPath: string): string {
 	return path.join(PROMPTS_OVERRIDE_DIR, ...segmentPath.split("/"));
@@ -94,6 +99,30 @@ export function listSourceSegments(agent: PromptAgent): Array<{ path: string; sh
 		}
 	}
 	return segments;
+}
+
+/** K12 prompt sources, in effective order. K12 is source-only for v0; the
+ *  adult override UI remains scoped to the unchanged adult composition. */
+export function listK12SourceSegments(
+	agent: PromptAgent,
+	efl: boolean,
+): Array<{ path: string; file: string }> {
+	const files: Array<{ path: string; file: string }> = [];
+	const addDir = (relative: string, accessiblePrefix: string) => {
+		const dir = path.join(PROMPTS_DIR, "k12", relative);
+		if (!fs.existsSync(dir)) return;
+		for (const file of fs.readdirSync(dir).filter((name) => FRAGMENT_RE.test(name)).sort()) {
+			files.push({ path: `${accessiblePrefix}/${file}`, file: path.join(dir, file) });
+		}
+	};
+	addDir("common", "k12/common");
+	addDir(agent, `k12/${agent}`);
+	if (efl) addDir("efl", "k12/efl");
+	const sharedDir = path.join(PROMPTS_DIR, "shared");
+	for (const file of K12_SHARED_FRAGMENTS) {
+		files.push({ path: `shared/${file}`, file: path.join(sharedDir, file) });
+	}
+	return files;
 }
 
 /**

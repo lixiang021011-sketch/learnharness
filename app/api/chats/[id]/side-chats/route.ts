@@ -13,10 +13,18 @@
  * createSideChatService directly.
  */
 import { parseSideAskInput, SideChatInputError } from "@/src/core";
-import { sideChats } from "@/src/server";
+import { authorizedForK12Chat, getChat, sideChats, unauthorized } from "@/src/server";
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+async function guard(req: Request, id: string): Promise<Response | null> {
+	const chat = getChat(id);
+	if (chat?.k12 && !authorizedForK12Chat(req, id)) return unauthorized();
+	return null;
+}
+
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
+	const denied = await guard(req, id);
+	if (denied) return denied;
 	const listed = sideChats.list(id);
 	if (!listed) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	return Response.json(listed);
@@ -24,6 +32,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
+	const denied = await guard(request, id);
+	if (denied) return denied;
 	let input;
 	try {
 		input = parseSideAskInput(await request.json().catch(() => null));

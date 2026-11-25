@@ -11,11 +11,13 @@
 // registry copy survives a question termination or abort and rides the
 // chat's next run.
 import { ChatInputError, parseUserSteerInput } from "@/src/core";
-import { getChat, prepareAndSteerChat } from "@/src/server";
+import { authorizedForK12Chat, getChat, prepareAndSteerChat, unauthorized } from "@/src/server";
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
-	if (!getChat(id)) return Response.json({ error: "unknown chat" }, { status: 404 });
+	const chat = getChat(id);
+	if (!chat) return Response.json({ error: "unknown chat" }, { status: 404 });
+	if (chat.k12 && !authorizedForK12Chat(request, id)) return unauthorized();
 	let input;
 	try {
 		const body = (await request.json()) as { input?: unknown };

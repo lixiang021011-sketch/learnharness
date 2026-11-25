@@ -11,6 +11,22 @@ The runtime composes prompts for **prober**, **teacher** and **practice** agents
 | Practice | sorted `practice/` fragments → the curated shared appendix below; **no teaching base** |
 | Side questions | [`side-chat/00-base.md`](side-chat/00-base.md) → shared `10-voice.md`, `15-accuracy.md`, `40-formatting.md` → final side-only [`90-style.md`](side-chat/90-style.md); composed by [`src/agent/side-chat.ts`](../side-chat.ts), not by the segment loader |
 
+K12 mode is a separate composition path over the same runtime contracts:
+
+| Agent | K12 segments, in order |
+|---|---|
+| Prober | `k12/common/*` → `k12/prober/*` → optional `k12/efl/*` → shared `15-accuracy.md`, `35-side-conversations.md`, `40-formatting.md` → sanitized task context |
+| Teacher | the same common/EFL/shared set with `k12/teacher/*` |
+| Practice | the same common/EFL/shared set with `k12/practice/*`; the adult teaching base is absent |
+| Side questions | `k12/common/*` → `k12/side-chat/00-side.md` → optional `k12/efl/*` → shared accuracy/formatting → `k12/side-chat/90-style.md` → sanitized task context |
+
+K12 files are source-only in v0. The adult override UI and override switch map
+continue to address the unchanged adult segment tree. K12 excludes adult voice,
+mental-model, confidence and Socratic cadence fragments that conflict with the
+normative [K12 methodology](../../../docs/k12-teaching-methodology.md). The
+grade/language/EFL/task context is appended by `composeInstructions`; profile
+ids and nicknames never enter it.
+
 Directory discovery accepts only filenames matching `^\d+-[\w.-]+\.md$` and sorts them lexicographically by filename. Keep numeric prefixes consistently padded when order matters. The teaching base supplies the agent's purpose/philosophy; voice, accuracy, mental-model, question, confidence, file and formatting guidance are separate shared fragments. The teacher's method and planning/teaching doctrine live in its own directory; probing doctrine lives in `prober/`.
 
 The side-question base is not an editable segment (it is not listed in Settings); its shared appendix honors enabled overrides by the same keys the other agents use.

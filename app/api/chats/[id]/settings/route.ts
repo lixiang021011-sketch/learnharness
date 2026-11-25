@@ -1,10 +1,12 @@
 import {
 	clampChatLevel,
+	adultAuthorized,
 	effectiveSettings,
 	getChat,
 	parseSettingsBody,
 	stores,
 	validateChatSettings,
+	unauthorized,
 } from "@/src/server";
 import type { ChatSettings } from "@/src/core";
 
@@ -26,7 +28,9 @@ import type { ChatSettings } from "@/src/core";
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
-	if (!getChat(id)) return Response.json({ error: "Not found" }, { status: 404 });
+	const chat = getChat(id);
+	if (!chat) return Response.json({ error: "Not found" }, { status: 404 });
+	if (chat.k12 && !adultAuthorized(req)) return unauthorized();
 
 	const body = await req.json().catch(() => null);
 	const parsed = parseSettingsBody(body);

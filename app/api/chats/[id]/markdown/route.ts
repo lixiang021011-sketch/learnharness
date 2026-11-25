@@ -11,7 +11,7 @@
  * markers are invisible by the engine's law).
  */
 import { sessionMarkdown } from "@/src/core";
-import { getChat } from "@/src/server";
+import { adultAuthorized, getChat, unauthorized } from "@/src/server";
 
 /** Filename-safe title (own module scope on purpose: tiny + pure). */
 function slugify(title: string): string {
@@ -23,10 +23,11 @@ function slugify(title: string): string {
 	return slug.length > 0 ? slug : "session";
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
 	const record = getChat(id);
 	if (!record) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	if (record.k12 && !adultAuthorized(req)) return unauthorized();
 	const markdown = sessionMarkdown(record.messages, { title: record.title, anchors: false });
 	return new Response(markdown, {
 		headers: {

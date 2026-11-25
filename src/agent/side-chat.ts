@@ -29,6 +29,7 @@ import { PATHS } from "../../config.ts";
 import type { SideModelTurn } from "../core/side-chat.ts";
 import type { PiEngine } from "./models.ts";
 import { readPromptOverride } from "./prompt-segments.ts";
+import type { K12PromptProfile } from "../core/k12.ts";
 
 const PROMPTS_DIR = path.join(PATHS.root, "src", "agent", "prompts");
 const SIDE_BASE = path.join(PROMPTS_DIR, "side-chat", "00-base.md");
@@ -46,7 +47,22 @@ function readSource(file: string): string {
 
 /** The side model's system prompt, composed fresh per call (an override
  *  switched on between questions lands on the next one). */
-export function composeSideChatInstructions(switches: Record<string, boolean> = {}): string {
+export function composeSideChatInstructions(
+	switches: Record<string, boolean> = {},
+	profile?: K12PromptProfile,
+): string {
+	if (profile?.mode === "k12") {
+		const segments = [
+			readSource(path.join(PROMPTS_DIR, "k12", "common", "00-core.md")),
+			readSource(path.join(PROMPTS_DIR, "k12", "side-chat", "00-side.md")),
+			...(profile.efl ? [readSource(path.join(PROMPTS_DIR, "k12", "efl", "10-beginner-efl.md"))] : []),
+			readSource(path.join(PROMPTS_DIR, "shared", "15-accuracy.md")),
+			readSource(path.join(PROMPTS_DIR, "shared", "40-formatting.md")),
+			readSource(path.join(PROMPTS_DIR, "k12", "side-chat", "90-style.md")),
+			profile.context,
+		];
+		return segments.map((s) => s.trim()).filter(Boolean).join("\n\n---\n\n");
+	}
 	const segments = [readSource(SIDE_BASE)];
 	for (const key of SIDE_SHARED_FRAGMENTS) {
 		const override = switches[key] === true ? readPromptOverride(key) : null;

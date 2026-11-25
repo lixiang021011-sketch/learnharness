@@ -65,6 +65,13 @@ A side answer is **not an application turn**. [`server/side-chat.ts`](../src/ser
 
 ## Teaching and practice
 
+K12 mode (`app/k12/`, `src/core/k12.ts`, `src/server/k12*.ts`) is an opt-in
+surface over the same `ChatRecord` and turn pipeline. K12 tasks persist an
+immutable grade/language/EFL/goal snapshot, select a separate source-composed
+prompt tree, force subject-only research admission, and suppress graph tools and
+extraction. The child task cookie is bound to one chat id; adult management uses
+a separate PIN-derived cookie. See [K12 mode](k12-mode.md).
+
 [`teacher-agent.ts`](../src/agent/teacher-agent.ts) and the [tool registry](../src/agent/tools.ts) compose different agents over the same teaching history:
 
 | Agent | Interaction | Other tools |

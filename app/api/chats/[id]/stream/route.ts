@@ -13,11 +13,13 @@
  * wrapper over the server barrel (the import law); tests drive the seams
  * (turn-runs + ui-stream) directly.
  */
-import { getChat, runningTurn, piTurnResponse, settledTurnResponse } from "@/src/server";
+import { authorizedForK12Chat, getChat, runningTurn, piTurnResponse, settledTurnResponse, unauthorized } from "@/src/server";
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
-	if (!getChat(id)) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	const chat = getChat(id);
+	if (!chat) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	if (chat.k12 && !authorizedForK12Chat(req, id)) return unauthorized();
 	const handle = runningTurn(id);
 	if (!handle) return settledTurnResponse(id);
 	return piTurnResponse(handle);
