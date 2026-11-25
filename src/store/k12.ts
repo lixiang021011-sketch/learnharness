@@ -7,6 +7,7 @@ import {
 	emptyK12SkillBands,
 	parseK12ProfileInput,
 	type K12ProfileInput,
+	type K12Skill,
 	type K12SkillBand,
 } from "../core/k12.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
@@ -230,6 +231,17 @@ export const k12Store = {
 		if (!current) throw new Error("Profile not found");
 		if (current.id !== id) throw new Error("Profile not found");
 		const updated: K12Profile = { ...current, ...parsed.profile, updatedAt: new Date().toISOString() };
+		writeRecord({ ...record, profile: updated });
+		return updated;
+	},
+	updateSkillBand(skill: K12Skill, band: K12SkillBand | null): K12Profile {
+		const record = requireEnabled();
+		if (!record.profile) throw new Error("Profile not found");
+		const updated: K12Profile = {
+			...record.profile,
+			skills: { ...record.profile.skills, [skill]: band },
+			updatedAt: band?.updatedAt ?? new Date().toISOString(),
+		};
 		writeRecord({ ...record, profile: updated });
 		return updated;
 	},

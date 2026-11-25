@@ -15,6 +15,7 @@ const { POST: endChildSession } = await import("../app/api/k12/session/end/route
 const { GET: listProfiles, POST: createProfile } = await import("../app/api/k12/profiles/route.ts");
 const { PUT: updateProfile, DELETE: deleteProfile } = await import("../app/api/k12/profiles/[id]/route.ts");
 const { POST: createTask } = await import("../app/api/k12/tasks/route.ts");
+const { PATCH: patchBand, DELETE: resetBand } = await import("../app/api/k12/bands/route.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { writeSettings: writeSettingsRecord } = await import("../src/store/settings.ts");
 const { k12Store } = await import("../src/store/k12.ts");
@@ -86,6 +87,40 @@ describe("K12 HTTP boundary", () => {
 		}));
 		assert.equal(listed.status, 200);
 		assert.equal(((await listed.json()) as { profiles: unknown[] }).profiles.length, 1);
+	});
+});
+
+describe("K12 adult band correction", () => {
+	it("requires adult authentication and corrects only one strand band", async () => {
+		const denied = await patchBand(new Request("http://test/api/k12/bands", {
+			method: "PATCH",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ skill: "reading", grade: 3, basis: "家长核对" }),
+		}));
+		assert.equal(denied.status, 401);
+
+		const unlocked = await unlock(post("http://test/api/k12/unlock", { pin: "246810" }));
+		const cookie = (unlocked.headers.get("set-cookie") ?? "").split(";", 1)[0]!;
+		const patched = await patchBand(new Request("http://test/api/k12/bands", {
+			method: "PATCH",
+			headers: { "content-type": "application/json", cookie },
+			body: JSON.stringify({ skill: "reading", grade: 3, basis: "家长核对" }),
+		}));
+		assert.equal(patched.status, 200);
+		const profile = (await patched.json() as {
+			profile: { skills: { reading: { grade: number; source: string; basis: string }; grammar: unknown } };
+		}).profile;
+		assert.equal(profile.skills.reading.grade, 3);
+		assert.equal(profile.skills.reading.source, "parent");
+		assert.equal(profile.skills.reading.basis, "家长核对");
+		assert.equal(profile.skills.grammar, null);
+
+		const reset = await resetBand(new Request("http://test/api/k12/bands?skill=reading", {
+			method: "DELETE",
+			headers: { cookie },
+		}));
+		assert.equal(reset.status, 200);
+		assert.equal((await reset.json() as { profile: { skills: { reading: unknown } } }).profile.skills.reading, null);
 	});
 });
 

@@ -1,7 +1,9 @@
 import { deleteSourcesTraces } from "../core/graph-deletion.ts";
 import {
+	K12_SKILLS,
 	parseK12TaskInput,
 	redactK12Identity,
+	type K12Skill,
 	type K12SessionSnapshot,
 } from "../core/k12.ts";
 import { userFacingTextOf } from "../core/native-messages.ts";
@@ -58,6 +60,35 @@ export function createK12Task(profileId: unknown, rawTask: unknown) {
 export function listK12Tasks(profileId: string) {
 	if (!k12Store.getProfile(profileId)) throw new K12RequestError("Profile not found", 404);
 	return stores.chatStore.listChats().filter((chat) => chat.k12?.profileId === profileId);
+}
+
+export function correctK12SkillBand(raw: unknown) {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		throw new K12RequestError("band correction must be an object");
+	}
+	const value = raw as { skill?: unknown; grade?: unknown; basis?: unknown };
+	if (typeof value.skill !== "string" || !(K12_SKILLS as readonly string[]).includes(value.skill)) {
+		throw new K12RequestError("skill must be one of vocabulary, grammar, reading, writing, listening");
+	}
+	if (typeof value.grade !== "number" || !Number.isInteger(value.grade) || value.grade < 1 || value.grade > 9) {
+		throw new K12RequestError("grade must be an integer from 1 to 9");
+	}
+	if (typeof value.basis !== "string" || !value.basis.trim() || value.basis.trim().length > 500) {
+		throw new K12RequestError("basis must be a non-empty string of at most 500 characters");
+	}
+	return k12Store.updateSkillBand(value.skill as K12Skill, {
+		grade: value.grade as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9,
+		basis: value.basis.trim(),
+		updatedAt: new Date().toISOString(),
+		source: "parent",
+	});
+}
+
+export function resetK12SkillBand(rawSkill: string | null) {
+	if (!rawSkill || !(K12_SKILLS as readonly string[]).includes(rawSkill)) {
+		throw new K12RequestError("skill must be one of vocabulary, grammar, reading, writing, listening");
+	}
+	return k12Store.updateSkillBand(rawSkill as K12Skill, null);
 }
 
 /** A bounded deterministic history from existing records. It is a prompt
