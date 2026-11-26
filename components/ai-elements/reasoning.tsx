@@ -209,7 +209,7 @@ export const ReasoningContent = memo(
       )}
       {...props}
     >
-      <Streamdown components={mdComponents} plugins={streamdownPlugins} rehypePlugins={streamdownRehypePlugins} remend={streamdownRemend}>
+      <Streamdown components={mdComponents} plugins={streamdownPlugins} rehypePlugins={streamdownRehypePlugins} remend={streamdownRemend} linkSafety={{ enabled: false }}>
         {transformMathDelimiters(children)}
       </Streamdown>
     </CollapsibleContent>

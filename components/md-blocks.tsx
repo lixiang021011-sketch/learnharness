@@ -28,6 +28,7 @@
  */
 
 import { cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CheckIcon, CopyIcon, MaximizeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -477,7 +478,77 @@ export function MarkdownStrong(props: ComponentProps<"strong"> & ExtraProps) {
 	);
 }
 
+/** Ordinary transcript links remain native anchors. External destinations
+ *  use an app-owned modal portaled to document.body; Streamdown's default
+ *  renderer places that modal inside the containing paragraph, producing
+ *  invalid p>div nesting and a hydration failure. */
+export function MarkdownLink({ children, className, href, node: _node, ...rest }: ComponentProps<"a"> & ExtraProps) {
+	const [confirmationUrl, setConfirmationUrl] = useState<string | null>(null);
+	const displayOnly = useContext(MarkdownDisplayOnlyContext);
+	const external = (() => {
+		if (!href || typeof window === "undefined") return false;
+		try {
+			const origin = window.location?.origin ?? "http://localhost";
+			const url = new URL(href, origin);
+			return url.origin !== origin;
+		} catch {
+			return false;
+		}
+	})();
+	useEffect(() => {
+		if (!confirmationUrl) return;
+		const escape = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setConfirmationUrl(null);
+		};
+		document.addEventListener("keydown", escape);
+		return () => document.removeEventListener("keydown", escape);
+	}, [confirmationUrl]);
+	return (
+		<>
+			<a
+				href={href}
+				data-streamdown="link"
+				target="_blank"
+				rel="noopener noreferrer"
+				className={className}
+				onClick={(event) => {
+					if (displayOnly || !external || !href) return;
+					event.preventDefault();
+					setConfirmationUrl(href);
+				}}
+				{...rest}
+			>
+				{children}
+			</a>
+			{confirmationUrl && typeof document !== "undefined" && createPortal(
+				<div
+					className="fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4 backdrop-blur-sm"
+					data-testid="markdown-link-safety"
+					onClick={() => setConfirmationUrl(null)}
+					role="presentation"
+				>
+					<div className="relative flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-background p-6 shadow-lg" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Open external link?">
+						<div>
+							<h2 className="font-semibold text-lg">Open external link?</h2>
+							<p className="mt-1 break-all text-sm text-muted-foreground">{confirmationUrl}</p>
+						</div>
+						<div className="flex justify-end gap-2">
+							<button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent" onClick={() => setConfirmationUrl(null)}>Close</button>
+							<button type="button" className="rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background hover:opacity-85" onClick={() => {
+								window.open(confirmationUrl, "_blank", "noopener,noreferrer");
+								setConfirmationUrl(null);
+							}}>Open link</button>
+						</div>
+					</div>
+				</div>,
+				document.body,
+			)}
+		</>
+	);
+}
+
 export const mdComponents = {
+	a: MarkdownLink,
 	code: MarkdownCode,
 	table: MarkdownTable,
 	span: MathDisplay,

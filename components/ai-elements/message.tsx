@@ -406,6 +406,7 @@ export const MessageResponse = memo(
         plugins={streamdownPlugins}
         rehypePlugins={streamdownRehypePlugins}
         remend={streamdownRemend}
+        linkSafety={{ enabled: false }}
         {...props}
       >
         {content}
