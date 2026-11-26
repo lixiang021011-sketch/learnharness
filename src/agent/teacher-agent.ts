@@ -30,6 +30,7 @@ import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
 import type { K12PromptProfile, K12SkillBand } from "../core/k12.ts";
 import { createK12BandTool, type K12BandUpdate } from "./tools/k12-band.ts";
+import { createK12ListeningTool, type K12ListeningResourceInput, type K12ListeningResourceResult } from "./tools/k12-listening.ts";
 
 /**
  * The two teaching-side agents (docs/archive/probe-teach-split.md): the PROBER and
@@ -171,6 +172,8 @@ export interface AgentBuildOptions {
 	promptProfile?: PromptProfile;
 	/** K12-only persistence seam for model-selected strand-band updates. */
 	k12BandUpdate?: (value: K12BandUpdate) => K12SkillBand;
+	/** K12-only persistence seam for researched listening resources. */
+	k12ListeningResourceUpdate?: (value: K12ListeningResourceInput) => K12ListeningResourceResult;
 	/** Native conversation identity: the existing persisted chat id, reused
 	 * across reconstructed prober, teacher, and practice Agents.
 	 * Debug: when set AND LH_PROVIDER_EVENTS=1, raw provider stream events
@@ -247,6 +250,7 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			? { ...tool, execute: createReadTool(engine.model).execute as AgentTool<any>["execute"] }
 			: tool),
 		...(opts.k12BandUpdate ? [createK12BandTool(opts.k12BandUpdate)] : []),
+		...(opts.k12ListeningResourceUpdate ? [createK12ListeningTool(opts.k12ListeningResourceUpdate)] : []),
 		...(sendToUserApplies(kind, engine.model, opts.tools !== undefined)
 			? [withArgumentHeal(sendToUserTool)]
 			: []),

@@ -83,6 +83,7 @@ import { k12SameLearnerHistory } from "./k12.ts";
 import { updateK12SkillBandFromModel } from "./k12.ts";
 import { k12PlacementInstruction } from "./k12-placement.ts";
 import { k12ListeningInstruction } from "./k12-listening.ts";
+import { recordK12ListeningResource } from "./k12-listening.ts";
 import { authorizedForK12Chat } from "./k12-auth.ts";
 
 /**
@@ -764,6 +765,7 @@ export async function handleChatInput(
 		...(k12Policy ? { promptProfile: k12Policy.promptProfile } : {}),
 		...(record.k12 ? {
 			k12BandUpdate: (value) => updateK12SkillBandFromModel(record.k12!.profileId, value),
+			k12ListeningResourceUpdate: (value) => recordK12ListeningResource(value),
 		} : {}),
 	};
 	// PRACTICE BRANCH (owner design, 2026-10-04): a kind:"practice"

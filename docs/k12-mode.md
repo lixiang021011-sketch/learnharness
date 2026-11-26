@@ -95,7 +95,7 @@ k12/common/*.md
     → shared accuracy / side-conversation provenance / formatting
     → sanitized grade/language/EFL/five-band context
     → frozen 45-item placement bank while a strand is unassessed
-    → approved listening manifest
+    → researched, verified real-audio cache
 ```
 
 Practice receives its own K12 base and doctrine. Child side questions use
@@ -106,8 +106,10 @@ covered by regression tests.
 ## Data and deletion
 
 The single profile, five working bands, PIN material and signing secrets live
-in `data/k12.json`. The PIN is stored as a salted scrypt hash. Task records
-store an immutable K12 configuration snapshot and one final lesson report in
+in `data/k12.json`. Researched listening-source metadata lives in
+`data/k12/listening-cache.json`; synthetic TTS is never accepted as listening
+evidence. The PIN is stored as a salted scrypt hash. Task records store an
+immutable K12 configuration snapshot and one final lesson report in
 `data/chats/*.json`. K12 graph ledgers live under `data/k12/graph`.
 
 Deleting a profile requires typing `DELETE`. The portal first blocks on running

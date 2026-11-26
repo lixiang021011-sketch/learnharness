@@ -38,9 +38,9 @@ async function renderLink(href: string) {
 }
 
 test("same-origin K12 audio links navigate directly without mounting a modal under the paragraph", async () => {
-	await renderLink("/k12/listening/grade-5.wav#t=0");
+	await renderLink("/k12/listening/verified-source#t=0");
 	const link = document.querySelector<HTMLAnchorElement>("a")!;
-	assert.equal(link.getAttribute("href"), "/k12/listening/grade-5.wav#t=0");
+	assert.equal(link.getAttribute("href"), "/k12/listening/verified-source#t=0");
 	const click = new dom.window.Event("click", { bubbles: true, cancelable: true });
 	await act(async () => link.dispatchEvent(click));
 	assert.equal(click.defaultPrevented, false);

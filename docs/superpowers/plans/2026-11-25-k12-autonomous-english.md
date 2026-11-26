@@ -21,7 +21,8 @@
 - Every non-stop child turn must receive a response and a next activity.
 - Content difficulty may cross grades; theme suitability follows chronological grade.
 - Placement items are original and frozen; Beijing alignment applies to item formats.
-- Runtime listening uses only frozen approved links with verified backups.
+- The tutor researches on demand, caches verified source metadata, and
+  re-searches when a link fails. Synthetic TTS is never accepted.
 - K12 graph data never enters or reads the adult graph.
 - Preserve adult prompt output and adult graph behavior.
 
@@ -320,19 +321,20 @@ assert(bank.items.every((item) => item.answerKey !== ""));
 - [x] **Step 4: Run validation and duplicate-ID checks**
 - [x] **Step 5: Commit `feat(k12): add frozen English placement bank`**
 
-### Task 7: Add prepared listening links and runtime fallback
+### Task 7: Add autonomous listening research and verification cache
 
 **Files:**
-- Create: `K12Materials/english-1-9/listening/manifest.json`
 - Create: `src/server/k12-listening.ts`
+- Create: `src/agent/tools/k12-listening.ts`
 - Modify: `src/agent/prompts/k12/common/00-core.md`
-- Test: `tests/k12-listening.test.ts`
+- Test: `tests/k12-listening-cache.test.ts`
+- Test: `tests/k12-listening-tool.test.ts`
 
-- [x] **Step 1: Write failing manifest tests for exact locator and backup**
+- [x] **Step 1: Write failing cache tests for real-source metadata and locators**
 - [x] **Step 2: Run and confirm failure**
-- [x] **Step 3: Add prepared records with unit and exercise locators**
-- [x] **Step 4: Verify only `approved` links reach prompt context**
-- [x] **Step 5: Commit `feat(k12): add prepared listening resources`**
+- [x] **Step 3: Research and verify sources on demand, then cache them**
+- [x] **Step 4: Reject synthetic TTS and unverifiable source-less media**
+- [x] **Step 5: Commit `feat(k12): cache researched listening resources`**
 
 ---
 

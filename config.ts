@@ -121,6 +121,7 @@ export const SETTINGS_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "s
 /** Local K12 profile store, separate from general settings so adult-only
  * learner labels and PIN material are never exposed by the settings API. */
 export const K12_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "k12.json");
+export const K12_LISTENING_CACHE_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "k12", "listening-cache.json");
 
 /**
  * User prompt-override files (settings-storage wave, 2026-09-19): the

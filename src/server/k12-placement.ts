@@ -67,7 +67,7 @@ export function k12PlacementInstruction(): string {
 	const bank = loadK12PlacementBank();
 	return [
 		"## Frozen English placement bank",
-		"Use these original items when a strand is unassessed or the next cross-grade decision depends on a scored sample. Select adaptively across grades; do not invent scored items or change prompts. Answer keys are frozen. Every item has one principal strand target. Writing items are graded from the frozen rubric; listening items use the approved listening manifest.",
+		"Use these original items when a strand is unassessed or the next cross-grade decision depends on a scored sample. Select adaptively across grades; do not invent scored items or change prompts. Answer keys are frozen. Every item has one principal strand target. Writing items are graded from the frozen rubric; listening items must use a researched, verified real recording from the approved cache.",
 		JSON.stringify(bank),
 	].join("\n\n");
 }

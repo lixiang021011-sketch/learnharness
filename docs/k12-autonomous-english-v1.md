@@ -52,11 +52,11 @@ chooses the exact unit at runtime and reports the units actually used.
   remain the teaching curriculum.
 - A scored item cannot be invented or have its answer key changed at runtime.
 - The model selects items, explains evidence, and chooses adaptive follow-ups.
-- Listening resources are researched and validated during preparation, then
-  frozen with exact unit, exercise, page, track, or timestamp links.
-- The classroom uses only approved listening links. A dead link uses a stored
-  backup or a listening transcript; the tutor does not search openly during a
-  child lesson.
+- Listening resources are researched on demand from the web and validated
+  against official or authorized educational sources with exact unit,
+  exercise, page, track, or timestamp locators.
+- The tutor caches verified source metadata and re-searches when a link fails.
+  Synthetic TTS and anonymous unverifiable uploads are never accepted.
 
 ## Safety and authority
 
