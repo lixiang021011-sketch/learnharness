@@ -1,6 +1,6 @@
 # K12 Autonomous English V1 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Turn the frozen K12 prototype into a single-learner, self-directed English tutor with cross-grade placement, continuous teaching, persistent strand bands, lesson summaries, and an isolated K12 graph.
 
@@ -42,7 +42,7 @@
 - Produces: `K12Profile` with `skills: Record<K12Skill, K12SkillBand | null>`.
 - Produces: `k12Store.getProfile(): K12Profile | null` and `k12Store.saveProfile(input): K12Profile`.
 
-- [ ] **Step 1: Write failing contract tests**
+- [x] **Step 1: Write failing contract tests**
 
 ```ts
 test("creates one profile with five unassessed strand bands", () => {
@@ -73,13 +73,13 @@ test("migrates the first valid v1 profile into the single-profile shape", () => 
 });
 ```
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `npx tsx --test tests/k12-core.test.ts tests/k12-store.test.ts`
 
 Expected: FAIL because `K12_SKILLS` and the single-profile store methods do not exist.
 
-- [ ] **Step 3: Implement the contract and v1→v2 migration**
+- [x] **Step 3: Implement the contract and v1→v2 migration**
 
 ```ts
 export const K12_SKILLS = ["vocabulary", "grammar", "reading", "writing", "listening"] as const;
@@ -99,13 +99,13 @@ export function emptyK12SkillBands(): Record<K12Skill, K12SkillBand | null> {
 The store reads v1 `profiles`, keeps the first valid profile, and writes v2
 with one `profile`. `saveProfile` creates when absent and updates when present.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `npx tsx --test tests/k12-core.test.ts tests/k12-store.test.ts tests/k12-routes.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/core/k12.ts src/store/k12.ts tests/k12-core.test.ts tests/k12-store.test.ts tests/k12-routes.test.ts
@@ -125,7 +125,7 @@ git commit -m "feat(k12): store one learner and five strand bands"
 - Produces: `PATCH /api/k12/bands` with `{ skill, grade, basis }`.
 - Produces: `DELETE /api/k12/bands?skill=reading` to reset one band.
 
-- [ ] **Step 1: Write the failing route test**
+- [x] **Step 1: Write the failing route test**
 
 ```ts
 const patched = await patchBand(new Request("http://test/api/k12/bands", {
@@ -142,25 +142,25 @@ assert.deepEqual((await patched.json()).profile.skills.reading, {
 });
 ```
 
-- [ ] **Step 2: Verify failure**
+- [x] **Step 2: Verify failure**
 
 Run: `npx tsx --test tests/k12-routes.test.ts`
 
 Expected: FAIL because the bands route does not exist.
 
-- [ ] **Step 3: Implement authenticated mutation**
+- [x] **Step 3: Implement authenticated mutation**
 
 Use the same `adultAuthorized` boundary as profile routes. Reject unknown
 skills, invalid grades, and empty basis with 400. Inject a clock only through a
 small exported helper so the test can pin `updatedAt`.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `npx tsx --test tests/k12-routes.test.ts tests/k12-auth-paths.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/server/k12.ts app/api/k12/bands/route.ts src/server/index.ts tests/k12-routes.test.ts
@@ -182,7 +182,7 @@ git commit -m "feat(k12): allow adult strand-band corrections"
 - Produces: optional input with test id `k12-topic-preference`.
 - Produces: start button with test id `k12-start-today`.
 
-- [ ] **Step 1: Write failing UI tests**
+- [x] **Step 1: Write failing UI tests**
 
 ```tsx
 assert.match(html, /开始今天的课程/);
@@ -191,13 +191,13 @@ assert.match(html, /可以留空/);
 assert.doesNotMatch(html, /新增学习者/);
 ```
 
-- [ ] **Step 2: Verify failure**
+- [x] **Step 2: Verify failure**
 
 Run: `npx tsx --test tests/k12-ui.test.tsx tests/k12-portal-interaction.test.tsx`
 
 Expected: FAIL because the old multi-profile launcher is mounted.
 
-- [ ] **Step 3: Implement the single surface**
+- [x] **Step 3: Implement the single surface**
 
 Render the one profile editor, five band correction controls, optional topic
 input, and one start button. The start request body is:
@@ -209,13 +209,13 @@ input, and one start button. The start request body is:
 }
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `npx tsx --test tests/k12-ui.test.tsx tests/k12-portal-interaction.test.tsx`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add components/k12/k12-portal.tsx app/k12/page.tsx app/api/k12/profiles/route.ts tests/k12-ui.test.tsx tests/k12-portal-interaction.test.tsx
@@ -256,11 +256,11 @@ export interface K12LessonSummary {
 }
 ```
 
-- [ ] **Step 1: Write a failing summary persistence test**
-- [ ] **Step 2: Run it and confirm `k12Lesson` is absent**
-- [ ] **Step 3: Implement typed validation and atomic save**
-- [ ] **Step 4: Run `tests/k12-session.test.ts tests/k12-store.test.ts`**
-- [ ] **Step 5: Commit `feat(k12): persist lesson summaries`**
+- [x] **Step 1: Write a failing summary persistence test**
+- [x] **Step 2: Run it and confirm `k12Lesson` is absent**
+- [x] **Step 3: Implement typed validation and atomic save**
+- [x] **Step 4: Run `tests/k12-session.test.ts tests/k12-store.test.ts`**
+- [x] **Step 5: Commit `feat(k12): persist lesson summaries`**
 
 ### Task 5: Enforce 30-minute lessons and a final summary
 
@@ -277,17 +277,17 @@ export interface K12LessonSummary {
 - Consumes: `startedAt` from the immutable K12 snapshot.
 - Produces: a final model request marker `[K12 LESSON TIME LIMIT]`.
 
-- [ ] **Step 1: Write a failing timer-policy test**
+- [x] **Step 1: Write a failing timer-policy test**
 
 ```ts
 assert.equal(k12LessonExpired({ startedAt: new Date(now - 30 * 60_000).toISOString() }, now), true);
 assert.equal(k12LessonExpired({ startedAt: new Date(now - 29 * 60_000).toISOString() }, now), false);
 ```
 
-- [ ] **Step 2: Run and confirm failure**
-- [ ] **Step 3: Add a client timer and server-side expiry guard**
-- [ ] **Step 4: Test child-stop bypass and no next question after stop**
-- [ ] **Step 5: Commit `feat(k12): enforce continuous timed lessons`**
+- [x] **Step 2: Run and confirm failure**
+- [x] **Step 3: Add a client timer and server-side expiry guard**
+- [x] **Step 4: Test child-stop bypass and no next question after stop**
+- [x] **Step 5: Commit `feat(k12): enforce continuous timed lessons`**
 
 ---
 
@@ -306,7 +306,7 @@ assert.equal(k12LessonExpired({ startedAt: new Date(now - 29 * 60_000).toISOStri
 - Produces: `loadK12PlacementBank()`.
 - Produces: validated items with `id`, `skill`, `grade`, `unitId`, `type`, `prompt`, `options`, `answerKey`, `rubric`, and `sourceRefs`.
 
-- [ ] **Step 1: Write bank validation tests**
+- [x] **Step 1: Write bank validation tests**
 
 ```ts
 const bank = loadK12PlacementBank();
@@ -315,10 +315,10 @@ assert(bank.items.every((item) => item.grade >= 1 && item.grade <= 9));
 assert(bank.items.every((item) => item.answerKey !== ""));
 ```
 
-- [ ] **Step 2: Run and confirm missing-bank failure**
-- [ ] **Step 3: Generate and review original items from the approved unit maps**
-- [ ] **Step 4: Run validation and duplicate-ID checks**
-- [ ] **Step 5: Commit `feat(k12): add frozen English placement bank`**
+- [x] **Step 2: Run and confirm missing-bank failure**
+- [x] **Step 3: Generate and review original items from the approved unit maps**
+- [x] **Step 4: Run validation and duplicate-ID checks**
+- [x] **Step 5: Commit `feat(k12): add frozen English placement bank`**
 
 ### Task 7: Add prepared listening links and runtime fallback
 
@@ -328,11 +328,11 @@ assert(bank.items.every((item) => item.answerKey !== ""));
 - Modify: `src/agent/prompts/k12/common/00-core.md`
 - Test: `tests/k12-listening.test.ts`
 
-- [ ] **Step 1: Write failing manifest tests for exact locator and backup**
-- [ ] **Step 2: Run and confirm failure**
-- [ ] **Step 3: Add prepared records with unit and exercise locators**
-- [ ] **Step 4: Verify only `approved` links reach prompt context**
-- [ ] **Step 5: Commit `feat(k12): add prepared listening resources`**
+- [x] **Step 1: Write failing manifest tests for exact locator and backup**
+- [x] **Step 2: Run and confirm failure**
+- [x] **Step 3: Add prepared records with unit and exercise locators**
+- [x] **Step 4: Verify only `approved` links reach prompt context**
+- [x] **Step 5: Commit `feat(k12): add prepared listening resources`**
 
 ---
 
@@ -350,7 +350,7 @@ assert(bank.items.every((item) => item.answerKey !== ""));
 - Produces: `createGraphStore(paths: GraphPaths): GraphStore`.
 - Preserves: exported adult `graphStore` built from the existing `PATHS.graph`.
 
-- [ ] **Step 1: Write isolation tests**
+- [x] **Step 1: Write isolation tests**
 
 ```ts
 const adult = createGraphStore(adultPaths);
@@ -359,10 +359,10 @@ adult.appendNode(adultNode);
 assert.equal(k12.readNodes().length, 0);
 ```
 
-- [ ] **Step 2: Run and confirm failure**
-- [ ] **Step 3: Extract path-dependent helpers and preserve the adult singleton**
-- [ ] **Step 4: Run all graph tests**
-- [ ] **Step 5: Commit `refactor(graph): allow isolated graph stores`**
+- [x] **Step 2: Run and confirm failure**
+- [x] **Step 3: Extract path-dependent helpers and preserve the adult singleton**
+- [x] **Step 4: Run all graph tests**
+- [x] **Step 5: Commit `refactor(graph): allow isolated graph stores`**
 
 ### Task 9: Route K12 reads and extraction to the independent graph
 
@@ -374,21 +374,21 @@ assert.equal(k12.readNodes().length, 0);
 - Test: `tests/k12-chat-handler.test.ts`
 - Test: `tests/k12-graph.test.ts`
 
-- [ ] **Step 1: Write failing K12 graph-routing tests**
-- [ ] **Step 2: Run and confirm K12 still writes no graph**
-- [ ] **Step 3: Wire `stores.k12GraphStore` into K12 tool and extraction paths**
-- [ ] **Step 4: Run K12 and adult graph regressions**
-- [ ] **Step 5: Commit `feat(k12): maintain an isolated cognitive graph`**
+- [x] **Step 1: Write failing K12 graph-routing tests**
+- [x] **Step 2: Run and confirm K12 still writes no graph**
+- [x] **Step 3: Wire `stores.k12GraphStore` into K12 tool and extraction paths**
+- [x] **Step 4: Run K12 and adult graph regressions**
+- [x] **Step 5: Commit `feat(k12): maintain an isolated cognitive graph`**
 
 ---
 
 ## Final Verification
 
-- [ ] Run all K12 tests.
-- [ ] Run adult prompt and graph regression tests.
-- [ ] Run `npm run typecheck`.
-- [ ] Run `npm run lint`.
-- [ ] Stop the development server before running `npm run build`.
-- [ ] Run the production build.
-- [ ] Run a real browser smoke test for first placement, continuation, stop, 30-minute limit, audio link, parent correction, and isolated graph reads.
+- [x] Run all K12 tests.
+- [x] Run adult prompt and graph regression tests.
+- [x] Run `npm run typecheck`.
+- [x] Run `npm run lint`.
+- [x] Stop the development server before running `npm run build`.
+- [x] Run the production build.
+- [x] Run a real browser smoke test for first placement, continuation, stop, 30-minute limit, audio link, parent correction, and isolated graph reads.
 

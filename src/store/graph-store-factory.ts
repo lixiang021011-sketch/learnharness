@@ -76,7 +76,7 @@ export function createGraphStore(root: string): GraphStore {
 	const readSourceMap = (): Record<string, NotesSource> => {
 		assertGraphFormat(paths.format);
 		try {
-			const parsed: unknown = JSON.parse(fs.readFileSync(paths.sources, "utf-8"));
+			const parsed: unknown = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ paths.sources, "utf-8"));
 			if (!isRecord(parsed)) return {};
 			return Object.fromEntries(Object.entries(parsed).filter(([, value]) => isNotesSource(value))) as Record<string, NotesSource>;
 		} catch { return {}; }
@@ -88,7 +88,7 @@ export function createGraphStore(root: string): GraphStore {
 	};
 	const readPositions = (): Record<string, Position> => {
 		try {
-			const parsed: unknown = JSON.parse(fs.readFileSync(paths.positions, "utf-8"));
+			const parsed: unknown = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ paths.positions, "utf-8"));
 			if (!isRecord(parsed) || !isRecord(parsed.positions)) return {};
 			return Object.fromEntries(Object.entries(parsed.positions).filter(([, value]) => isPosition(value))) as Record<string, Position>;
 		} catch { return {}; }

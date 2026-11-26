@@ -14,7 +14,7 @@ const { POST: lock } = await import("../app/api/k12/lock/route.ts");
 const { POST: endChildSession } = await import("../app/api/k12/session/end/route.ts");
 const { GET: listProfiles, POST: createProfile } = await import("../app/api/k12/profiles/route.ts");
 const { PUT: updateProfile, DELETE: deleteProfile } = await import("../app/api/k12/profiles/[id]/route.ts");
-const { POST: createTask } = await import("../app/api/k12/tasks/route.ts");
+const { GET: listTasks, POST: createTask } = await import("../app/api/k12/tasks/route.ts");
 const { PATCH: patchBand, DELETE: resetBand } = await import("../app/api/k12/bands/route.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { writeSettings: writeSettingsRecord } = await import("../src/store/settings.ts");
@@ -242,6 +242,16 @@ describe("K12 task creation", () => {
 		}));
 		assert.equal(ended.status, 200);
 		assert.equal(chatStore.getChat(task.id)?.k12Lesson?.stopReason, "child");
+		const taskHistory = await listTasks(new Request(
+			`http://test/api/k12/tasks?profileId=${profile.id}`,
+			{ headers: { cookie } },
+		));
+		assert.equal(taskHistory.status, 200);
+		assert.equal(
+			(await taskHistory.json() as { tasks: Array<{ id: string; k12Lesson?: { stopReason: string } }> })
+				.tasks.find((entry) => entry.id === task.id)?.k12Lesson?.stopReason,
+			"child",
+		);
 		const deniedStream = await getStreamRoute(
 			new Request(`http://test/api/chats/${task.id}/stream`),
 			{ params: Promise.resolve({ id: task.id }) },

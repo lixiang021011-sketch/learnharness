@@ -10,6 +10,7 @@ import {
 } from "../core/k12.ts";
 import { userFacingTextOf } from "../core/native-messages.ts";
 import { k12Store } from "../store/k12.ts";
+import { loadK12PlacementBank } from "./k12-placement.ts";
 import { readFileAccessSettings } from "../store/settings.ts";
 import { deleteIdleChatRecord, settleChatsForDeletion } from "./chats.ts";
 import { stores } from "./stores.ts";
@@ -84,10 +85,20 @@ export function finishK12Lesson(chatId: string, stopReason: "child" | "time-limi
 	const chat = stores.chatStore.getChat(chatId);
 	if (!chat?.k12) throw new K12RequestError("K12 session not found", 404);
 	const visible = chat.messages.map((message) => userFacingTextOf(message.content).join("\n")).filter(Boolean);
-	const units = [...new Set(visible.flatMap((text) => (
+	const assistantVisible = chat.messages
+		.filter((message) => message.role === "assistant")
+		.map((message) => userFacingTextOf(message.content).join("\n"))
+		.filter(Boolean);
+	const matchableText = JSON.stringify(chat.messages).replace(/\\[nrt]/g, " ").replace(/\s+/g, " ");
+	const units = new Set(visible.flatMap((text) => (
 		[...text.matchAll(/\bG[1-9]T[12]U\d{2}\b/g)].map((match) => match[0])
-	)))];
-	const finalResponse = [...visible].reverse().find((text) => text.trim())?.slice(-6000) ?? "";
+	)));
+	for (const item of loadK12PlacementBank().items) {
+		const prompt = item.prompt.replace(/\s+/g, " ");
+		const optionsPresent = !item.options || item.options.every((option) => matchableText.includes(option.replace(/\s+/g, " ")));
+		if (matchableText.includes(prompt) && optionsPresent) units.add(item.unitId);
+	}
+	const finalResponse = [...assistantVisible].reverse().find((text) => text.trim())?.slice(-6000) ?? "";
 	const skillBands = Object.fromEntries(K12_SKILLS.map((skill) => [
 		skill,
 		chat.k12?.skillBands?.[skill] ?? null,
@@ -95,7 +106,7 @@ export function finishK12Lesson(chatId: string, stopReason: "child" | "time-limi
 	const summary: K12LessonSummary = {
 		endedAt: new Date().toISOString(),
 		stopReason,
-		units,
+		units: [...units],
 		finalResponse,
 		skillBands,
 	};

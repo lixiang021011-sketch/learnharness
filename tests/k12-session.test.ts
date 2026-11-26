@@ -67,6 +67,24 @@ describe("K12 session snapshots", () => {
 		assert.equal(summary?.skillBands.grammar, 5);
 	});
 
+	it("derives exact unit ids from frozen placement-item text when the tutor omits the id", () => {
+		const chat = chatStore.createChat("English", undefined, {
+			profileId: "learner_local_only",
+			grade: 4,
+			language: "zh",
+			efl: true,
+			taskKind: "teach",
+			goal: "automatically choose English work",
+			skillBands: { vocabulary: null, grammar: null, reading: null, writing: null, listening: null },
+		});
+		chatStore.saveMessages(chat.id, [{
+			...fauxAssistantMessage([fauxText("Choose the correct sentence. He likes drawing. He like drawing.")]),
+			id: "placement-question",
+		}]);
+		finishK12Lesson(chat.id, "child");
+		assert.deepEqual(chatStore.getChat(chat.id)?.k12Lesson?.units, ["G4T1U01"]);
+	});
+
 	it("provides a bounded prior-task transcript only for the same learner", async () => {
 		await k12Store.enable("246810");
 		const profile = k12Store.createProfile({ nickname: "小禾", grade: 5, language: "zh", efl: false });
