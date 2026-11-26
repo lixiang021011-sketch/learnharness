@@ -3,6 +3,7 @@ import {
 	K12_SKILLS,
 	parseK12TaskInput,
 	redactK12Identity,
+	type K12LessonSummary,
 	type K12SkillBands,
 	type K12Skill,
 	type K12SessionSnapshot,
@@ -79,6 +80,29 @@ export function listK12Tasks(profileId: string) {
 	return stores.chatStore.listChats().filter((chat) => chat.k12?.profileId === profileId);
 }
 
+export function finishK12Lesson(chatId: string, stopReason: "child" | "time-limit"): K12LessonSummary {
+	const chat = stores.chatStore.getChat(chatId);
+	if (!chat?.k12) throw new K12RequestError("K12 session not found", 404);
+	const visible = chat.messages.map((message) => userFacingTextOf(message.content).join("\n")).filter(Boolean);
+	const units = [...new Set(visible.flatMap((text) => (
+		[...text.matchAll(/\bG[1-9]T[12]U\d{2}\b/g)].map((match) => match[0])
+	)))];
+	const finalResponse = [...visible].reverse().find((text) => text.trim())?.slice(-6000) ?? "";
+	const skillBands = Object.fromEntries(K12_SKILLS.map((skill) => [
+		skill,
+		chat.k12?.skillBands?.[skill] ?? null,
+	])) as K12SkillBands;
+	const summary: K12LessonSummary = {
+		endedAt: new Date().toISOString(),
+		stopReason,
+		units,
+		finalResponse,
+		skillBands,
+	};
+	stores.chatStore.saveK12LessonSummary(chatId, summary);
+	return summary;
+}
+
 export function correctK12SkillBand(raw: unknown) {
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
 		throw new K12RequestError("band correction must be an object");
@@ -99,6 +123,26 @@ export function correctK12SkillBand(raw: unknown) {
 		updatedAt: new Date().toISOString(),
 		source: "parent",
 	});
+}
+
+export function updateK12SkillBandFromModel(
+	profileId: string,
+	value: { skill: K12Skill; grade: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; basis: string },
+) {
+	if (!(K12_SKILLS as readonly string[]).includes(value.skill)) {
+		throw new K12RequestError("skill must be one of vocabulary, grammar, reading, writing, listening");
+	}
+	if (!Number.isInteger(value.grade) || value.grade < 1 || value.grade > 9) {
+		throw new K12RequestError("grade must be an integer from 1 to 9");
+	}
+	const basis = value.basis.trim();
+	if (!basis || basis.length > 500) throw new K12RequestError("basis must be a non-empty string of at most 500 characters");
+	return k12Store.updateSkillBand(value.skill, {
+		grade: value.grade,
+		basis,
+		updatedAt: new Date().toISOString(),
+		source: "model",
+	}, profileId);
 }
 
 export function resetK12SkillBand(rawSkill: string | null) {

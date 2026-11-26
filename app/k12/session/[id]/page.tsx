@@ -27,6 +27,7 @@ export default async function K12SessionPage({ params }: { params: Promise<{ id:
 			initiallyInFlight={isTurnRunning(chat.id)}
 			initiallyCompacting={compactionInFlight(chat.id)}
 			childMode
+			k12StartedAt={chat.createdAt}
 		/>
 	);
 }

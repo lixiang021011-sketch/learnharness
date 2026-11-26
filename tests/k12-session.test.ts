@@ -10,7 +10,7 @@ process.env.LH_DATA_DIR = TMP_DATA;
 
 const { chatStore } = await import("../src/store/chats.ts");
 const { k12Store } = await import("../src/store/k12.ts");
-const { k12SameLearnerHistory } = await import("../src/server/k12.ts");
+const { finishK12Lesson, k12SameLearnerHistory } = await import("../src/server/k12.ts");
 
 describe("K12 session snapshots", () => {
 	it("persists the same grade/language/EFL configuration on teaching and practice sessions", () => {
@@ -37,6 +37,34 @@ describe("K12 session snapshots", () => {
 	it("leaves adult sessions unchanged", () => {
 		const adult = chatStore.createChat("Adult lesson");
 		assert.equal(chatStore.getChat(adult.id)?.k12, undefined);
+	});
+
+	it("stores one final report with the exact unit ids actually used", () => {
+		const chat = chatStore.createChat("English", undefined, {
+			profileId: "learner_local_only",
+			grade: 5,
+			language: "zh",
+			efl: true,
+			taskKind: "teach",
+			goal: "automatically choose English work",
+			skillBands: {
+				vocabulary: 3,
+				grammar: 5,
+				reading: 4,
+				writing: null,
+				listening: null,
+			},
+		});
+		chatStore.saveMessages(chat.id, [{
+			...fauxAssistantMessage([fauxText("今天练习了 G5T2U04 Last Weekend，并补充 G4T1U02 Teachers。")]),
+			id: "lesson-summary",
+		}]);
+		finishK12Lesson(chat.id, "child");
+		const summary = chatStore.getChat(chat.id)?.k12Lesson;
+		assert.equal(summary?.stopReason, "child");
+		assert.deepEqual(summary?.units, ["G5T2U04", "G4T1U02"]);
+		assert.match(summary?.finalResponse ?? "", /Last Weekend/);
+		assert.equal(summary?.skillBands.grammar, 5);
 	});
 
 	it("provides a bounded prior-task transcript only for the same learner", async () => {

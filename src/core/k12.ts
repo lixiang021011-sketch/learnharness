@@ -76,9 +76,28 @@ export interface K12PromptProfile {
 }
 
 export const K12_START_PROMPT = "开始今天的英语课程。";
+export const K12_LESSON_LIMIT_MS = 30 * 60_000;
+
+export function k12LessonExpired(startedAt: string, now = Date.now()): boolean {
+	const started = Date.parse(startedAt);
+	return Number.isFinite(started) && now - started >= K12_LESSON_LIMIT_MS;
+}
+
+export function k12EndPrompt(reason: "child" | "time-limit"): string {
+	const cause = reason === "child" ? "The child stopped the lesson." : "The 30-minute limit was reached.";
+	return `[K12 LESSON END] ${cause} Give one consolidated lesson report with the exact unit IDs and names actually used, evidence by English strand, support versus independent performance, unobserved modalities, and the next useful work. Do not ask another question.`;
+}
 
 export function k12InitialPrompt(messageCount: number): string | undefined {
 	return messageCount === 0 ? K12_START_PROMPT : undefined;
+}
+
+export interface K12LessonSummary {
+	endedAt: string;
+	stopReason: "child" | "time-limit";
+	units: string[];
+	finalResponse: string;
+	skillBands: K12SkillBands;
 }
 
 function isK12Grade(value: unknown): value is K12Grade {
@@ -181,8 +200,8 @@ export function redactK12Identity(text: string, privateIdentifiers: readonly str
 export interface K12ExecutionPolicy {
 	promptProfile: K12PromptProfile;
 	toolToggles: Record<string, boolean>;
-	allowGraphTools: false;
-	allowExtraction: false;
+	allowGraphTools: true;
+	allowExtraction: true;
 }
 
 /** Runtime policy for a K12 task. Research is an explicit K12 requirement,
@@ -201,7 +220,7 @@ export function k12ExecutionPolicy(
 			context: sameLearnerHistory?.trim() ? `${baseContext}\n\n${sameLearnerHistory.trim()}` : baseContext,
 		},
 		toolToggles: { ...adultToolToggles, research: true },
-		allowGraphTools: false,
-		allowExtraction: false,
+		allowGraphTools: true,
+		allowExtraction: true,
 	};
 }

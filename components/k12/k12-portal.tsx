@@ -33,6 +33,12 @@ export interface K12TaskView {
 		language: K12Language;
 		efl: boolean;
 	};
+	k12Lesson?: {
+		endedAt: string;
+		stopReason: "child" | "time-limit";
+		units: string[];
+		finalResponse: string;
+	};
 }
 
 const GRADE_LABELS: Record<K12Grade, string> = {
@@ -461,12 +467,21 @@ export function K12Portal({
 							<section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
 								<h2 className="font-title text-2xl">任务历史</h2>
 								{tasks.length === 0 ? <p className="text-sm text-muted-foreground">还没有任务。</p> : tasks.map((task) => (
-									<div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
-										<div className="min-w-0">
-											<p className="truncate text-sm font-medium">{task.title}</p>
-											<p className="text-xs text-muted-foreground">{formatTaskKind(task.kind)} · {new Date(task.updatedAt).toLocaleString("zh-CN")}</p>
+									<div key={task.id} className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
+										<div className="flex flex-wrap items-center justify-between gap-3">
+											<div className="min-w-0">
+												<p className="truncate text-sm font-medium">{task.title}</p>
+												<p className="text-xs text-muted-foreground">{formatTaskKind(task.kind)} · {new Date(task.updatedAt).toLocaleString("zh-CN")}</p>
+											</div>
+											<Link className={secondaryClass} href={`/chat/${encodeURIComponent(task.id)}`}>成人完整视图</Link>
 										</div>
-										<Link className={secondaryClass} href={`/chat/${encodeURIComponent(task.id)}`}>成人完整视图</Link>
+										{task.k12Lesson && (
+											<details className="rounded-md bg-muted/40 px-3 py-2 text-sm">
+												<summary className="cursor-pointer font-medium">课堂小结</summary>
+												{task.k12Lesson.units.length > 0 && <p className="mt-2 text-xs text-muted-foreground">单元：{task.k12Lesson.units.join(" · ")}</p>}
+												<p className="mt-2 whitespace-pre-wrap leading-6">{task.k12Lesson.finalResponse}</p>
+											</details>
+										)}
 									</div>
 								))}
 							</section>

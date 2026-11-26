@@ -6,6 +6,9 @@ import {
 	k12ResearchBriefProblem,
 	k12ExecutionPolicy,
 	K12_START_PROMPT,
+	K12_LESSON_LIMIT_MS,
+	k12EndPrompt,
+	k12LessonExpired,
 	k12InitialPrompt,
 	redactK12Identity,
 	emptyK12SkillBands,
@@ -101,6 +104,23 @@ describe("K12 task context", () => {
 		assert.equal(k12InitialPrompt(2), undefined);
 	});
 
+	it("expires a K12 lesson at exactly thirty minutes", () => {
+		const now = Date.parse("2026-11-26T12:00:00.000Z");
+		assert.equal(k12LessonExpired(new Date(now - K12_LESSON_LIMIT_MS).toISOString(), now), true);
+		assert.equal(k12LessonExpired(new Date(now - K12_LESSON_LIMIT_MS + 1).toISOString(), now), false);
+	});
+
+	it("asks for one final report and no further question when ending", () => {
+		const child = k12EndPrompt("child");
+		const timed = k12EndPrompt("time-limit");
+		assert.match(child, /child stopped/i);
+		assert.match(timed, /30-minute limit/i);
+		for (const prompt of [child, timed]) {
+			assert.match(prompt, /exact unit ids/i);
+			assert.match(prompt, /Do not ask another question/i);
+		}
+	});
+
 	it("keeps the saved teaching configuration but omits profile identity from model text", () => {
 		const task = parseK12TaskInput({
 			title: "  现在进行时  ",
@@ -174,8 +194,8 @@ describe("K12 execution policy", () => {
 		assert.ok(policy);
 		assert.equal(policy.toolToggles.research, true);
 		assert.equal(policy.toolToggles.visual, false);
-		assert.equal(policy.allowGraphTools, false);
-		assert.equal(policy.allowExtraction, false);
+		assert.equal(policy.allowGraphTools, true);
+		assert.equal(policy.allowExtraction, true);
 		assert.equal(policy.promptProfile.mode, "k12");
 		assert.match(policy.promptProfile.context, /Grade 7/);
 		assert.match(policy.promptProfile.context, /English/);

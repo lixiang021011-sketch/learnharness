@@ -234,9 +234,10 @@ export const k12Store = {
 		writeRecord({ ...record, profile: updated });
 		return updated;
 	},
-	updateSkillBand(skill: K12Skill, band: K12SkillBand | null): K12Profile {
+	updateSkillBand(skill: K12Skill, band: K12SkillBand | null, profileId?: string): K12Profile {
 		const record = requireEnabled();
 		if (!record.profile) throw new Error("Profile not found");
+		if (profileId && record.profile.id !== profileId) throw new Error("Profile not found");
 		const updated: K12Profile = {
 			...record.profile,
 			skills: { ...record.profile.skills, [skill]: band },

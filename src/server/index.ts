@@ -69,3 +69,5 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 export { k12Store } from "../store/k12.ts";
 export * from "./k12-auth.ts";
 export * from "./k12.ts";
+export * from "./k12-placement.ts";
+export * from "./k12-listening.ts";

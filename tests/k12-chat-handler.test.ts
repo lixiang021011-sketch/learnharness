@@ -23,7 +23,7 @@ after(() => {
 });
 
 describe("K12 chat-handler policy", () => {
-	it("builds a K12 prompt with forced research and no extraction or graph leakage", async () => {
+	it("builds a K12 prompt with forced research and only the isolated K12 graph", async () => {
 		const chat = chatStore.createChat("现在进行时", undefined, {
 			profileId: "learner_secret",
 			grade: 6,
@@ -70,6 +70,7 @@ describe("K12 chat-handler policy", () => {
 		assert.doesNotMatch(captured?.promptProfile?.context ?? "", /learner_secret/);
 		assert.equal(captured?.toolToggles?.research, true);
 		assert.equal(captured?.toolToggles?.visual, false);
+		assert.equal(typeof captured?.k12BandUpdate, "function");
 		assert.equal(chatStore.getChat(chat.id)?.extractions, undefined);
 	});
 });

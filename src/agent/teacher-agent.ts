@@ -29,6 +29,7 @@ import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
 import type { K12PromptProfile } from "../core/k12.ts";
+import { createK12BandTool, type K12BandUpdate } from "./tools/k12-band.ts";
 
 /**
  * The two teaching-side agents (docs/archive/probe-teach-split.md): the PROBER and
@@ -168,6 +169,8 @@ export interface AgentBuildOptions {
 	/** Adult remains the default. K12 selects the separate source-only prompt
 	 *  composition and appends sanitized grade/language/task context. */
 	promptProfile?: PromptProfile;
+	/** K12-only persistence seam for model-selected strand-band updates. */
+	k12BandUpdate?: (value: K12BandUpdate) => void;
 	/** Native conversation identity: the existing persisted chat id, reused
 	 * across reconstructed prober, teacher, and practice Agents.
 	 * Debug: when set AND LH_PROVIDER_EVENTS=1, raw provider stream events
@@ -243,6 +246,7 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		...tools.map((tool) => tool.name === "read" && tool.execute === readTool.execute
 			? { ...tool, execute: createReadTool(engine.model).execute as AgentTool<any>["execute"] }
 			: tool),
+		...(opts.k12BandUpdate ? [createK12BandTool(opts.k12BandUpdate)] : []),
 		...(sendToUserApplies(kind, engine.model, opts.tools !== undefined)
 			? [withArgumentHeal(sendToUserTool)]
 			: []),

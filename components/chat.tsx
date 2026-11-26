@@ -12,6 +12,7 @@ import { findSurfaceBoundary } from "./plugin-surface-targets";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
+import { K12_LESSON_LIMIT_MS, k12EndPrompt, k12LessonExpired } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Hint } from "@/components/ui/hint";
@@ -275,6 +276,7 @@ export function Chat({
 	initialConfigured = false,
 	kind = "teach",
 	childMode = false,
+	k12StartedAt,
 }: {
 	chatId: string;
 	title: string;
@@ -301,6 +303,8 @@ export function Chat({
 	/** The dedicated K12 child surface: hide adult chrome while reusing the
 	 *  ordinary teaching/practice transcript, question docks and persistence. */
 	childMode?: boolean;
+	/** K12 sessions end through a final report at the 30-minute deadline. */
+	k12StartedAt?: string;
 }) {
 	// Reattach plumbing (background-turn runner wave): the hook holds the
 	// settled terminal's callback — a stable ref assigned below, once
@@ -1115,6 +1119,10 @@ export function Chat({
 	// server's registry mutex is the structural gate; this is the
 	// affordance).
 	const [compacting, setCompacting] = useState(initiallyCompacting);
+	const [k12EndRequest, setK12EndRequest] = useState<"child" | "time-limit" | null>(null);
+	const k12EndSent = useRef(false);
+	const k12EndBaseline = useRef(0);
+	const k12EndCommitted = useRef(false);
 	submissionLive.current.ready = !compacting && reconciliation === "ready";
 	// A failed model response (issue #110): Retry keeps the saved input
 	// and completed work, without another learner message. Offered from
@@ -1123,6 +1131,33 @@ export function Chat({
 	const retryable = !pluginOwnsDock && (status === "ready" || status === "error") && !busy && !compacting && endsInFailedTurn(nativeMessages);
 	const retryFailedTurn = () => retryFailedResponse(send, draftRef);
 	const sendAllowed = !pluginOwnsDock && reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
+	useEffect(() => {
+		if (!childMode || !k12StartedAt || k12EndRequest) return;
+		if (k12LessonExpired(k12StartedAt)) {
+			setK12EndRequest("time-limit");
+			return;
+		}
+		const delay = Date.parse(k12StartedAt) + K12_LESSON_LIMIT_MS - Date.now();
+		const timer = window.setTimeout(() => setK12EndRequest("time-limit"), Math.max(0, delay));
+		return () => window.clearTimeout(timer);
+	}, [childMode, k12StartedAt, k12EndRequest]);
+
+	useEffect(() => {
+		if (!k12EndRequest || k12EndSent.current || busy || status !== "ready") return;
+		k12EndSent.current = true;
+		k12EndBaseline.current = nativeMessages.length;
+		void send({ type: "text", text: k12EndPrompt(k12EndRequest), images: [] });
+	}, [busy, k12EndRequest, nativeMessages.length, send, status]);
+
+	useEffect(() => {
+		if (!k12EndRequest || !k12EndSent.current || k12EndCommitted.current || busy || status !== "ready" || nativeMessages.length <= k12EndBaseline.current) return;
+		k12EndCommitted.current = true;
+		void fetch("/api/k12/session/end", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ chatId, stopReason: k12EndRequest }),
+		}).finally(() => router.push("/k12"));
+	}, [busy, chatId, k12EndRequest, nativeMessages.length, router, status]);
 	const pendingTextTarget = textTarget();
 	const pendingTextInput = !!pendingTextTarget && !!pluginManager?.hasPendingSubmissionInput(pendingTextTarget);
 	const pendingThinkingTarget = thinkingTarget();
@@ -1675,20 +1710,10 @@ export function Chat({
 							<button
 								type="button"
 								data-testid="k12-end-lesson"
-								onClick={() => {
-									void (async () => {
-										await fetch("/api/activity/abort", {
-											method: "POST",
-											headers: { "content-type": "application/json" },
-											body: JSON.stringify({ kind: "turn", id: chatId }),
-										}).catch(() => undefined);
-										await fetch("/api/k12/session/end", { method: "POST" }).catch(() => undefined);
-										router.push("/k12");
-									})();
-								}}
+								onClick={() => setK12EndRequest("child")}
 								className="lh-no-drag shrink-0 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-accent"
 							>
-								结束课程
+								{k12EndRequest ? "正在生成课堂小结…" : "结束课程"}
 							</button>
 						</>
 					) : renaming ? (

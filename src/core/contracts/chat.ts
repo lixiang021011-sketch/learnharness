@@ -10,7 +10,7 @@ import type { LhMessage } from "../native-messages.ts";
 import type { Phase3 } from "../phases.ts";
 import type { PlanNodeStatus, PlanTree } from "./plan.ts";
 import type { EmissionStats } from "./graph.ts";
-import type { K12SessionSnapshot } from "../k12.ts";
+import type { K12LessonSummary, K12SessionSnapshot } from "../k12.ts";
 
 // ─── Chat records (the session store's on-disk format) ───────────────────────
 
@@ -35,6 +35,7 @@ export interface ChatRecord {
 	/** Immutable K12 teaching configuration. Absence = adult session. This
 	 *  identity-bearing metadata never enters the model prompt as a whole. */
 	k12?: K12SessionSnapshot;
+	k12Lesson?: K12LessonSummary;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
 	/** Append-only usage log, separate from message history: one entry per billed

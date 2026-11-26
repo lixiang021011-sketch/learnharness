@@ -14,7 +14,7 @@ import { PATHS } from "../../config.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
-import type { K12SessionSnapshot } from "../core/k12.ts";
+import type { K12LessonSummary, K12SessionSnapshot } from "../core/k12.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { LhMessage } from "../core/native-messages.ts";
 import { activeProblemOf, danglingQuestionOf } from "../core/native-messages.ts";
@@ -255,6 +255,11 @@ export const chatStore: ChatStore = {
 	saveSettings,
 	renameChat,
 	deleteChat,
+	saveK12LessonSummary(id: string, summary: K12LessonSummary): void {
+		const record = getChat(id);
+		if (!record?.k12) throw new Error("K12 session not found");
+		writeChat({ ...record, k12Lesson: summary });
+	},
 	appendTurnUsage,
 	appendExtractionUsage,
 	updateSideChats,

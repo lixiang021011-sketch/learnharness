@@ -48,6 +48,7 @@ import type {
 	SessionCheckpoint,
 } from "../core/contracts.ts";
 import type { GraphStore } from "../core/ports.ts";
+export { createGraphStore } from "./graph-store-factory.ts";
 
 // ─── JSONL primitives ────────────────────────────────────────────────────────
 

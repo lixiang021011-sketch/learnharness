@@ -33,7 +33,7 @@ import type {
 } from "./contracts.ts";
 import type { UserSettings } from "./settings.ts";
 import type { Theme, ThemeFile } from "./themes.ts";
-import type { K12SessionSnapshot } from "./k12.ts";
+import type { K12LessonSummary, K12SessionSnapshot } from "./k12.ts";
 
 // ─── Plugin sessions — plugin-owned data, separate from core chats ──────────
 
@@ -88,6 +88,8 @@ export interface ChatStore {
 	 *  job cleanup are the caller's choreography (core/graph-deletion.ts +
 	 *  the DELETE route), not the store's. */
 	deleteChat(id: string): boolean;
+	/** Persist the single end-of-lesson K12 report. */
+	saveK12LessonSummary(id: string, summary: K12LessonSummary): void;
 	/** Read-modify-write the record's side-question threads (inline
 	 *  clarification threads, 2026-11-02) in one synchronous section — the
 	 *  same per-field discipline as the usage logs, so it never clobbers a

@@ -77,9 +77,12 @@ import {
 } from "../core/input-events.ts";
 import { steerDelivered } from "../core/contracts.ts";
 import type {CallUsage} from "../core/contracts.ts";
-import { k12ExecutionPolicy, k12ResearchBriefProblem } from "../core/k12.ts";
+import { K12_SKILLS, k12ExecutionPolicy, k12ResearchBriefProblem } from "../core/k12.ts";
 import { k12Store } from "../store/k12.ts";
 import { k12SameLearnerHistory } from "./k12.ts";
+import { updateK12SkillBandFromModel } from "./k12.ts";
+import { k12PlacementInstruction } from "./k12-placement.ts";
+import { k12ListeningInstruction } from "./k12-listening.ts";
 import { authorizedForK12Chat } from "./k12-auth.ts";
 
 /**
@@ -136,20 +139,25 @@ const jobRunner = createJobRunner({
 /** The app's ONE extraction pipeline instance — both front doors share it:
  *  quiz-triggered session runs (turn-service) and notes imports
  *  (/api/graph/import) hit the same single-flight registry. */
-export const extraction = createExtractionPipeline({
-	...stores,
-	// BYOK (owner, 2026-09-22): the extraction stages resolve the chain —
-	// role override → slot → NOTHING — read FRESH per stage call; an empty
-	// chain flows through as undefined and the pipeline refuses the run
-	// with the typed ModelsNotConfiguredError. Direct test values still win.
-	engineFor: (role) =>
-		resolveEngine(role),
-	// Key-presence gate (provider-key interlude, 2026-09-25): same check
-	// the job runner gets — a stage engine whose provider key is gone
-	// refuses BEFORE any batch runs (the typed throw), never mid-run.
-	providerKeyMissing: (provider, tier) =>
-		providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider, [tier]),
-});
+function extractionPipelineFor(graphStore: typeof stores.graphStore) {
+	return createExtractionPipeline({
+		...stores,
+		graphStore,
+		// BYOK (owner, 2026-09-22): the extraction stages resolve the chain —
+		// role override → slot → NOTHING — read FRESH per stage call; an empty
+		// chain flows through as undefined and the pipeline refuses the run
+		// with the typed ModelsNotConfiguredError. Direct test values still win.
+		engineFor: (role) =>
+			resolveEngine(role),
+		// Key-presence gate (provider-key interlude, 2026-09-25): same check
+		// the job runner gets — a stage engine whose provider key is gone
+		// refuses BEFORE any batch runs (the typed throw), never mid-run.
+		providerKeyMissing: (provider, tier) =>
+			providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider, [tier]),
+	});
+}
+export const extraction = extractionPipelineFor(stores.graphStore);
+const k12Extraction = extractionPipelineFor(stores.k12GraphStore);
 
 
 // Wake-pipeline wiring (contracts.ts "THE ASYNC PROTOCOL" §4): the pipeline
@@ -293,7 +301,12 @@ export async function handleChatInput(
 	// write-ahead persist (nothing durable changes), and every downstream
 	// resolution (jobs/extraction gate per-need on their own tiers).
 	const effective = effectiveSettings();
-	const k12History = record.k12 ? k12SameLearnerHistory(record.k12.profileId, record.id) : null;
+	const graphStore = record.k12 ? stores.k12GraphStore : stores.graphStore;
+	const sameLearnerHistory = record.k12 ? k12SameLearnerHistory(record.k12.profileId, record.id) : null;
+	const placementNeeded = Boolean(record.k12) && K12_SKILLS.some((skill) => record.k12?.skillBands?.[skill] == null);
+	const k12History = record.k12
+		? [sameLearnerHistory, placementNeeded ? k12PlacementInstruction() : null, k12ListeningInstruction()].filter(Boolean).join("\n\n") || null
+		: null;
 	const k12Policy = k12ExecutionPolicy(record.k12, effective.agent.tools, k12History);
 	const k12Profile = record.k12 ? k12Store.getProfile(record.k12.profileId) : null;
 	const k12GuardInput: ((kind: string, input: unknown) => string | null) | undefined = k12Policy
@@ -749,6 +762,11 @@ export async function handleChatInput(
 		// prompt fresh per turn, swapping in any enabled override segments.
 		promptSwitches: effective.agent.prompts,
 		...(k12Policy ? { promptProfile: k12Policy.promptProfile } : {}),
+		...(record.k12 ? {
+			k12BandUpdate: (value) => {
+				updateK12SkillBandFromModel(record.k12!.profileId, value);
+			},
+		} : {}),
 	};
 	// PRACTICE BRANCH (owner design, 2026-10-04): a kind:"practice"
 	// session builds the practitioner from turn 1 — no prober→teacher
@@ -766,7 +784,7 @@ export async function handleChatInput(
 						// WHOLE graph fresh per pose — targets validate against every
 						// proposition, not just the session's picks (pickless sessions
 						// and future graph-tools poses stay valid).
-						graphNodes: () => stores.graphStore.readNodes(),
+						graphNodes: () => graphStore.readNodes(),
 						// THE RARELY-NEEDED SET (owner round 10): research + pdf jobs
 						// (same runner/gating as the teacher's — research honestly
 						// absent when no engine is live) and the map readers behind
@@ -778,7 +796,7 @@ export async function handleChatInput(
 							searchAvailable,
 							guardInput: k12GuardInput,
 						},
-						...(graphToolsEnabled(effective) && !k12Policy ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore } } : {}),
 					},
 					agentOpts,
 				)
@@ -811,7 +829,7 @@ export async function handleChatInput(
 						// The map reader (wave 7): the prober reads the learner's
 						// knowledge graph through tools when the gate opens —
 						// graph master switch AND the agent.graphTools toggle.
-						...(graphToolsEnabled(effective) && !k12Policy ? { graphStore: stores.graphStore } : {}),
+						...(graphToolsEnabled(effective) ? { graphStore } : {}),
 					},
 					agentOpts,
 				);
@@ -911,11 +929,16 @@ export async function handleChatInput(
 				// PRACTICE (owner, 2026-10-04): practice sessions write nothing —
 				// no extraction, no graph, no coverage (v1: the session itself
 				// is the deliverable).
-				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && !k12Policy && extractionEnabled(effective.graph)) {
+				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && extractionEnabled(effective.graph)) {
 					// Fresh per-turn read of the graph section's chunk budget
 					// (extraction-UX redesign, 2026-09-24): the trigger compares
 					// against it and the pipeline's batches share it.
-					triggerExtraction(stores, extraction, chatId, effective.graph.extractionChunkTokens);
+					triggerExtraction(
+						{ chatStore: stores.chatStore, graphStore },
+						record.k12 ? k12Extraction : extraction,
+						chatId,
+						effective.graph.extractionChunkTokens,
+					);
 				}
 				// PARKED DISMISSAL (owner, 2026-10-04): a dismissal that arrived
 				// mid-turn was parked by the dismiss route (202); now that

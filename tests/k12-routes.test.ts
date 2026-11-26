@@ -235,6 +235,13 @@ describe("K12 task creation", () => {
 			{ params: Promise.resolve({ id: task.id }) },
 		);
 		assert.equal(allowed.status, 200);
+		const ended = await endChildSession(new Request("http://test/api/k12/session/end", {
+			method: "POST",
+			headers: { "content-type": "application/json", cookie: childCookie },
+			body: JSON.stringify({ chatId: task.id, stopReason: "child" }),
+		}));
+		assert.equal(ended.status, 200);
+		assert.equal(chatStore.getChat(task.id)?.k12Lesson?.stopReason, "child");
 		const deniedStream = await getStreamRoute(
 			new Request(`http://test/api/chats/${task.id}/stream`),
 			{ params: Promise.resolve({ id: task.id }) },
