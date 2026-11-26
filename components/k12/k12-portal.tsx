@@ -431,21 +431,30 @@ export function K12Portal({
 									<p className="mt-1 text-sm text-muted-foreground">模型根据课堂证据持续更新。家长可在课间纠正年级档，或重置为未评估并重新摸底。</p>
 								</div>
 								<div className="grid gap-2 sm:grid-cols-2">
-									{(["vocabulary", "grammar", "reading", "writing", "listening"] as const).map((skill) => (
-										<label key={skill} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-											<span>{SKILL_LABELS[skill]}</span>
-											<select
-												aria-label={`${SKILL_LABELS[skill]}年级档`}
-												className={inputClass}
-												value={selected.skills?.[skill]?.grade ?? ""}
-												onChange={(event) => void correctBand(skill, event.target.value)}
-												disabled={busy}
-											>
-												<option value="">未评估</option>
-												{Object.entries(GRADE_LABELS).map(([grade, label]) => <option key={grade} value={grade}>{label}</option>)}
-											</select>
-										</label>
-									))}
+									{(["vocabulary", "grammar", "reading", "writing", "listening"] as const).map((skill) => {
+										const band = selected.skills?.[skill];
+										return (
+											<label key={skill} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+												<span>
+													<span className="block">{SKILL_LABELS[skill]}</span>
+													<span className="block text-[11px] text-muted-foreground">
+														{band?.status === "confirmed" ? "已确认" : band?.status === "provisional" ? "暂定" : band?.status === "mixed" ? "混合证据" : band ? "证据不足" : "未评估"}
+														{band ? ` · 独立 ${band.independentEvidence ?? 0}/3` : ""}
+													</span>
+												</span>
+												<select
+													aria-label={`${SKILL_LABELS[skill]}年级档`}
+													className={inputClass}
+													value={band?.grade ?? ""}
+													onChange={(event) => void correctBand(skill, event.target.value)}
+													disabled={busy}
+												>
+													<option value="">未评估</option>
+													{Object.entries(GRADE_LABELS).map(([grade, label]) => <option key={grade} value={grade}>{label}</option>)}
+												</select>
+											</label>
+										);
+									})}
 								</div>
 							</section>
 						)}

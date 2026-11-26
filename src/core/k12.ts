@@ -16,9 +16,54 @@ export interface K12SkillBand {
 	basis: string;
 	updatedAt: string;
 	source: K12BandSource;
+	status?: "insufficient" | "provisional" | "confirmed" | "mixed";
+	independentEvidence?: number;
+	contexts?: string[];
+	supportedEvidence?: number;
+	difficultyEvidence?: number;
 }
 
 export type K12SkillBands = Record<K12Skill, K12Grade | null>;
+
+export interface K12BandEvidenceInput {
+	grade: K12Grade;
+	evidence: "independent" | "supported" | "difficulty";
+	contextKey: string;
+	basis: string;
+	updatedAt: string;
+}
+
+export function applyK12BandEvidence(
+	current: K12SkillBand | null,
+	next: K12BandEvidenceInput,
+): K12SkillBand {
+	const sameGrade = current?.grade === next.grade;
+	const contexts = sameGrade ? [...(current?.contexts ?? [])] : [];
+	if (next.evidence === "independent" && next.contextKey.trim() && !contexts.includes(next.contextKey.trim())) {
+		contexts.push(next.contextKey.trim());
+	}
+	const independentEvidence = contexts.length;
+	const supportedEvidence = (sameGrade ? current?.supportedEvidence ?? 0 : 0) + (next.evidence === "supported" ? 1 : 0);
+	const difficultyEvidence = (sameGrade ? current?.difficultyEvidence ?? 0 : 0) + (next.evidence === "difficulty" ? 1 : 0);
+	const status = difficultyEvidence >= 2
+		? "mixed"
+		: independentEvidence >= 3
+			? "confirmed"
+			: independentEvidence >= 2
+				? "provisional"
+				: "insufficient";
+	return {
+		grade: next.grade,
+		basis: next.basis,
+		updatedAt: next.updatedAt,
+		source: "model",
+		status,
+		independentEvidence,
+		contexts,
+		supportedEvidence,
+		difficultyEvidence,
+	};
+}
 
 export function emptyK12SkillBands(): Record<K12Skill, K12SkillBand | null> {
 	return {

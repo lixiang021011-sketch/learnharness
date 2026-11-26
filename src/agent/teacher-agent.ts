@@ -28,7 +28,7 @@ import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL } from "../core/
 import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
-import type { K12PromptProfile } from "../core/k12.ts";
+import type { K12PromptProfile, K12SkillBand } from "../core/k12.ts";
 import { createK12BandTool, type K12BandUpdate } from "./tools/k12-band.ts";
 
 /**
@@ -170,7 +170,7 @@ export interface AgentBuildOptions {
 	 *  composition and appends sanitized grade/language/task context. */
 	promptProfile?: PromptProfile;
 	/** K12-only persistence seam for model-selected strand-band updates. */
-	k12BandUpdate?: (value: K12BandUpdate) => void;
+	k12BandUpdate?: (value: K12BandUpdate) => K12SkillBand;
 	/** Native conversation identity: the existing persisted chat id, reused
 	 * across reconstructed prober, teacher, and practice Agents.
 	 * Debug: when set AND LH_PROVIDER_EVENTS=1, raw provider stream events

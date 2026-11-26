@@ -1,6 +1,7 @@
 import { deleteSourcesTraces } from "../core/graph-deletion.ts";
 import {
 	K12_SKILLS,
+	applyK12BandEvidence,
 	k12AssessmentFromReport,
 	parseK12TaskInput,
 	redactK12Identity,
@@ -139,12 +140,23 @@ export function correctK12SkillBand(raw: unknown) {
 		basis: value.basis.trim(),
 		updatedAt: new Date().toISOString(),
 		source: "parent",
+		status: "confirmed",
+		independentEvidence: 3,
+		contexts: ["parent-correction"],
+		supportedEvidence: 0,
+		difficultyEvidence: 0,
 	});
 }
 
 export function updateK12SkillBandFromModel(
 	profileId: string,
-	value: { skill: K12Skill; grade: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; basis: string },
+	value: {
+		skill: K12Skill;
+		grade: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+		basis: string;
+		evidence: "independent" | "supported" | "difficulty";
+		contextKey: string;
+	},
 ) {
 	if (!(K12_SKILLS as readonly string[]).includes(value.skill)) {
 		throw new K12RequestError("skill must be one of vocabulary, grammar, reading, writing, listening");
@@ -154,12 +166,17 @@ export function updateK12SkillBandFromModel(
 	}
 	const basis = value.basis.trim();
 	if (!basis || basis.length > 500) throw new K12RequestError("basis must be a non-empty string of at most 500 characters");
-	return k12Store.updateSkillBand(value.skill, {
+	const profile = k12Store.getProfile(profileId);
+	if (!profile) throw new K12RequestError("Profile not found", 404);
+	const band = applyK12BandEvidence(profile.skills[value.skill], {
 		grade: value.grade,
+		evidence: value.evidence,
+		contextKey: value.contextKey.trim(),
 		basis,
 		updatedAt: new Date().toISOString(),
-		source: "model",
-	}, profileId);
+	});
+	k12Store.updateSkillBand(value.skill, band, profileId);
+	return band;
 }
 
 export function resetK12SkillBand(rawSkill: string | null) {

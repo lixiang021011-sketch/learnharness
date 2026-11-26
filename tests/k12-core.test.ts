@@ -10,6 +10,7 @@ import {
 	k12EndPrompt,
 	k12LessonExpired,
 	k12AssessmentFromReport,
+	applyK12BandEvidence,
 	k12InitialPrompt,
 	redactK12Identity,
 	emptyK12SkillBands,
@@ -223,5 +224,67 @@ describe("K12 execution policy", () => {
 
 	it("returns null for an adult session", () => {
 		assert.equal(k12ExecutionPolicy(undefined, {}), null);
+	});
+});
+
+describe("K12 band evidence gate", () => {
+	it("requires two independent contexts for a provisional band and three for confirmation", () => {
+		let band = applyK12BandEvidence(null, {
+			grade: 4,
+			evidence: "independent",
+			contextKey: "G4T1U01:reading:a",
+			basis: "First independent item",
+			updatedAt: "2026-11-26T00:00:00.000Z",
+		});
+		assert.equal(band.status, "insufficient");
+		assert.equal(band.independentEvidence, 1);
+
+		band = applyK12BandEvidence(band, {
+			grade: 4,
+			evidence: "independent",
+			contextKey: "G4T1U02:reading:b",
+			basis: "Second independent item",
+			updatedAt: "2026-11-26T00:01:00.000Z",
+		});
+		assert.equal(band.status, "provisional");
+		assert.equal(band.independentEvidence, 2);
+
+		band = applyK12BandEvidence(band, {
+			grade: 4,
+			evidence: "independent",
+			contextKey: "G4T2U01:reading:c",
+			basis: "Third independent item",
+			updatedAt: "2026-11-26T00:02:00.000Z",
+		});
+		assert.equal(band.status, "confirmed");
+		assert.equal(band.independentEvidence, 3);
+		assert.deepEqual(band.contexts, ["G4T1U01:reading:a", "G4T1U02:reading:b", "G4T2U01:reading:c"]);
+	});
+
+	it("does not count the same context twice or promote supported success", () => {
+		let band = applyK12BandEvidence(null, {
+			grade: 5,
+			evidence: "independent",
+			contextKey: "G5T1U01:grammar:a",
+			basis: "Independent",
+			updatedAt: "2026-11-26T00:00:00.000Z",
+		});
+		band = applyK12BandEvidence(band, {
+			grade: 5,
+			evidence: "independent",
+			contextKey: "G5T1U01:grammar:a",
+			basis: "Repeat",
+			updatedAt: "2026-11-26T00:01:00.000Z",
+		});
+		assert.equal(band.independentEvidence, 1);
+		band = applyK12BandEvidence(band, {
+			grade: 5,
+			evidence: "supported",
+			contextKey: "G5T1U02:grammar:b",
+			basis: "Worked after a model",
+			updatedAt: "2026-11-26T00:02:00.000Z",
+		});
+		assert.equal(band.independentEvidence, 1);
+		assert.equal(band.status, "insufficient");
 	});
 });

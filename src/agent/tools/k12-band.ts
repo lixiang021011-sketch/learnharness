@@ -7,19 +7,27 @@ const input = Type.Object({
 	skill: Type.Union(K12_SKILLS.map((skill) => Type.Literal(skill))),
 	grade: Type.Integer({ minimum: 1, maximum: 9 }),
 	basis: Type.String({ minLength: 1, maxLength: 500 }),
+	evidence: Type.Optional(Type.Union([
+		Type.Literal("independent"),
+		Type.Literal("supported"),
+		Type.Literal("difficulty"),
+	])),
+	contextKey: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
 });
 
 export interface K12BandUpdate {
 	skill: K12Skill;
 	grade: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 	basis: string;
+	evidence: "independent" | "supported" | "difficulty";
+	contextKey: string;
 }
 
-export function createK12BandTool(update: (value: K12BandUpdate) => void): AgentTool<typeof input> {
+export function createK12BandTool(update: (value: K12BandUpdate) => import("../../core/k12.ts").K12SkillBand): AgentTool<typeof input> {
 	return {
 		name: "update_k12_band",
 		label: "update K12 band",
-		description: "Persist one English strand's current working grade after clear K12 evidence. Use one principal strand target per call; do not use this for speaking or pronunciation. This updates only a compact working position, not a mastery probability.",
+		description: "Record one meaningful English strand observation. Call after each clearly independent, supported, or difficulty observation; use a distinct contextKey for a distinct task or material. Two distinct independent contexts make the grade provisional; three make it confirmed. Do not use this for speaking or pronunciation.",
 		parameters: input,
 		execute: serverExecute("update_k12_band", input, async (value) => {
 			if (!(K12_SKILLS as readonly string[]).includes(value.skill)) {
@@ -32,8 +40,14 @@ export function createK12BandTool(update: (value: K12BandUpdate) => void): Agent
 			if (!basis || basis.length > 500) {
 				throw new Error("basis must be a non-empty string of at most 500 characters");
 			}
-			update({ skill: value.skill, grade: value.grade as K12BandUpdate["grade"], basis });
-			return `Saved ${value.skill}: Grade ${value.grade}. Evidence: ${basis}`;
+			const saved = update({
+				skill: value.skill,
+				grade: value.grade as K12BandUpdate["grade"],
+				basis,
+				evidence: value.evidence ?? "independent",
+				contextKey: value.contextKey ?? `${value.skill}:${basis}`,
+			});
+			return `Saved ${value.skill}: Grade ${saved.grade}, status ${saved.status ?? "confirmed"}, independent evidence ${saved.independentEvidence ?? 0}/3. Evidence: ${basis}`;
 		}),
 	};
 }

@@ -763,9 +763,7 @@ export async function handleChatInput(
 		promptSwitches: effective.agent.prompts,
 		...(k12Policy ? { promptProfile: k12Policy.promptProfile } : {}),
 		...(record.k12 ? {
-			k12BandUpdate: (value) => {
-				updateK12SkillBandFromModel(record.k12!.profileId, value);
-			},
+			k12BandUpdate: (value) => updateK12SkillBandFromModel(record.k12!.profileId, value),
 		} : {}),
 	};
 	// PRACTICE BRANCH (owner design, 2026-10-04): a kind:"practice"

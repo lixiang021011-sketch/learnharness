@@ -54,6 +54,21 @@ function parseSkillBand(raw: unknown): K12SkillBand | null {
 		basis: value.basis,
 		updatedAt: value.updatedAt,
 		source: value.source,
+		status: value.status === "provisional" || value.status === "confirmed" || value.status === "mixed" || value.status === "insufficient"
+			? value.status
+			: value.source === "parent" ? "confirmed" : "insufficient",
+		independentEvidence: typeof value.independentEvidence === "number" && Number.isInteger(value.independentEvidence) && value.independentEvidence >= 0
+			? value.independentEvidence
+			: 0,
+		contexts: Array.isArray(value.contexts) && value.contexts.every((context) => typeof context === "string")
+			? value.contexts
+			: [],
+		supportedEvidence: typeof value.supportedEvidence === "number" && Number.isInteger(value.supportedEvidence) && value.supportedEvidence >= 0
+			? value.supportedEvidence
+			: 0,
+		difficultyEvidence: typeof value.difficultyEvidence === "number" && Number.isInteger(value.difficultyEvidence) && value.difficultyEvidence >= 0
+			? value.difficultyEvidence
+			: 0,
 	};
 }
 
