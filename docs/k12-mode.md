@@ -39,6 +39,13 @@ The nickname never enters model context. The model receives chronological
 grade, language/EFL state, five strand bands, the optional preference and
 approved curriculum resources.
 
+Grade-band progression is deterministic. One independent observation is
+insufficient, two distinct independent contexts make the candidate band
+provisional, and three distinct independent contexts make it confirmed.
+Repeated contexts do not count twice. Supported performance is recorded but
+never increments the independent-evidence count. A parent correction is an
+explicit confirmed override.
+
 ## Adult and child surfaces
 
 - `/k12` is the Chinese adult portal. It is standalone, with no normal session
