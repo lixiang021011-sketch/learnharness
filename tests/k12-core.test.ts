@@ -9,6 +9,7 @@ import {
 	K12_LESSON_LIMIT_MS,
 	k12EndPrompt,
 	k12LessonExpired,
+	k12AssessmentFromReport,
 	k12InitialPrompt,
 	redactK12Identity,
 	emptyK12SkillBands,
@@ -119,6 +120,24 @@ describe("K12 task context", () => {
 			assert.match(prompt, /exact unit ids/i);
 			assert.match(prompt, /Do not ask another question/i);
 		}
+	});
+
+	it("turns a narrative lesson report into five structured strand assessments", () => {
+		const assessment = k12AssessmentFromReport(`
+| 英语分项 | 观察到的表现 | 支持程度与证据边界 |
+|---|---|---|
+| **词汇** | 能选出 drawing；能选出 he。 | 均在刚讲解后完成，属于有支持的词义辨认；未检查脱离选项的独立回忆或拼写。 |
+| **语法** | 对起始题选择“我不知道”；随后能选出 She likes drawing. | 后两次成功有近期示范支持，尚不能独立使用。 |
+| **阅读** | 独立读懂 Ben likes drawing. Amy likes reading. | 只能视为熟悉短句的独立提取。 |
+| **写作** | 本次没有书写任务。 | 未观察。 |
+| **听力** | 未开展音频任务。 | 未观察。 |
+`);
+		assert.equal(assessment.vocabulary.status, "supported");
+		assert.equal(assessment.grammar.status, "mixed");
+		assert.equal(assessment.reading.status, "independent");
+		assert.equal(assessment.writing.status, "unobserved");
+		assert.equal(assessment.listening.status, "unobserved");
+		assert.match(assessment.grammar.note, /示范支持/);
 	});
 
 	it("keeps the saved teaching configuration but omits profile identity from model text", () => {

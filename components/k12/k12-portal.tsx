@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LockKeyholeIcon, LogOutIcon, Trash2Icon } from "lucide-react";
-import type { K12Grade, K12Language, K12Skill, K12SkillBand } from "@/src/core";
+import type { K12AssessmentStatus, K12Grade, K12Language, K12LessonAssessment, K12Skill, K12SkillBand } from "@/src/core";
 
 export interface K12PortalStatus {
 	enabled: boolean;
@@ -38,6 +38,7 @@ export interface K12TaskView {
 		stopReason: "child" | "time-limit";
 		units: string[];
 		finalResponse: string;
+		assessments?: K12LessonAssessment;
 	};
 }
 
@@ -59,6 +60,15 @@ const SKILL_LABELS: Record<K12Skill, string> = {
 	reading: "阅读",
 	writing: "写作",
 	listening: "听力",
+};
+
+const ASSESSMENT_LABELS: Record<K12AssessmentStatus, string> = {
+	independent: "独立表现",
+	supported: "受助表现",
+	difficulty: "困难证据",
+	mixed: "混合证据",
+	unobserved: "未观察",
+	unassessed: "未评估",
 };
 
 const inputClass = "min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground";
@@ -479,6 +489,16 @@ export function K12Portal({
 											<details className="rounded-md bg-muted/40 px-3 py-2 text-sm">
 												<summary className="cursor-pointer font-medium">课堂小结</summary>
 												{task.k12Lesson.units.length > 0 && <p className="mt-2 text-xs text-muted-foreground">单元：{task.k12Lesson.units.join(" · ")}</p>}
+												{task.k12Lesson.assessments && (
+													<div className="mt-3 grid gap-2 sm:grid-cols-2">
+														{Object.entries(task.k12Lesson.assessments).map(([skill, assessment]) => (
+															<div key={skill} className="rounded-md border border-border px-3 py-2">
+																<p className="font-medium">{SKILL_LABELS[skill as K12Skill]}：{ASSESSMENT_LABELS[assessment.status]}</p>
+																<p className="mt-1 text-xs leading-5 text-muted-foreground">{assessment.note}</p>
+															</div>
+														))}
+													</div>
+												)}
 												<p className="mt-2 whitespace-pre-wrap leading-6">{task.k12Lesson.finalResponse}</p>
 											</details>
 										)}

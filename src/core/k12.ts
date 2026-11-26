@@ -98,6 +98,53 @@ export interface K12LessonSummary {
 	units: string[];
 	finalResponse: string;
 	skillBands: K12SkillBands;
+	assessments?: K12LessonAssessment;
+}
+
+export type K12AssessmentStatus = "independent" | "supported" | "difficulty" | "mixed" | "unobserved" | "unassessed";
+
+export interface K12StrandAssessment {
+	status: K12AssessmentStatus;
+	note: string;
+}
+
+export type K12LessonAssessment = Record<K12Skill, K12StrandAssessment>;
+
+const ASSESSMENT_LABELS: Record<K12Skill, string> = {
+	vocabulary: "词汇",
+	grammar: "语法",
+	reading: "阅读",
+	writing: "写作",
+	listening: "听力",
+};
+
+export function k12AssessmentFromReport(report: string): K12LessonAssessment {
+	const rows = report.split("\n").filter((line) => line.trim().startsWith("|"));
+	const result = {} as K12LessonAssessment;
+	for (const skill of K12_SKILLS) {
+		const label = ASSESSMENT_LABELS[skill];
+		const row = rows.find((line) => line.includes(`**${label}**`) || new RegExp(`\\|\\s*${label}\\s*\\|`).test(line));
+		if (!row) {
+			result[skill] = { status: "unassessed", note: "课堂小结没有提供该分项的评估。" };
+			continue;
+		}
+		const cells = row.split("|").map((cell) => cell.trim()).filter(Boolean);
+		const body = cells.join(" ");
+		const note = cells.slice(1).join(" ").slice(0, 800);
+		if (/未观察|未开展|没有书写任务|没有.*任务/.test(body)) {
+			result[skill] = { status: "unobserved", note };
+			continue;
+		}
+		const independent = /独立/.test(body) && !/未检查[^。；]*独立|不能独立|尚未[^。；]*独立|尚不能独立/.test(body);
+		const supported = /有支持|示范支持|提示|例句|刚讲|近期/.test(body);
+		const difficulty = /我不知道|错误|困难|未作答/.test(body);
+		const flags = [independent, supported, difficulty].filter(Boolean).length;
+		result[skill] = {
+			status: flags > 1 ? "mixed" : independent ? "independent" : supported ? "supported" : difficulty ? "difficulty" : "unassessed",
+			note,
+		};
+	}
+	return result;
 }
 
 function isK12Grade(value: unknown): value is K12Grade {

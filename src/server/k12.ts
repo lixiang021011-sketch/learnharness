@@ -1,6 +1,7 @@
 import { deleteSourcesTraces } from "../core/graph-deletion.ts";
 import {
 	K12_SKILLS,
+	k12AssessmentFromReport,
 	parseK12TaskInput,
 	redactK12Identity,
 	type K12LessonSummary,
@@ -78,7 +79,11 @@ export function createK12Task(profileId: unknown, rawTask: unknown) {
 
 export function listK12Tasks(profileId: string) {
 	if (!k12Store.getProfile(profileId)) throw new K12RequestError("Profile not found", 404);
-	return stores.chatStore.listChats().filter((chat) => chat.k12?.profileId === profileId);
+	return stores.chatStore.listChats()
+		.filter((chat) => chat.k12?.profileId === profileId)
+		.map((chat) => chat.k12Lesson && !chat.k12Lesson.assessments
+			? { ...chat, k12Lesson: { ...chat.k12Lesson, assessments: k12AssessmentFromReport(chat.k12Lesson.finalResponse) } }
+			: chat);
 }
 
 export function finishK12Lesson(chatId: string, stopReason: "child" | "time-limit"): K12LessonSummary {
@@ -109,6 +114,7 @@ export function finishK12Lesson(chatId: string, stopReason: "child" | "time-limi
 		units: [...units],
 		finalResponse,
 		skillBands,
+		assessments: k12AssessmentFromReport(finalResponse),
 	};
 	stores.chatStore.saveK12LessonSummary(chatId, summary);
 	return summary;

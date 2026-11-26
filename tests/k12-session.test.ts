@@ -65,6 +65,7 @@ describe("K12 session snapshots", () => {
 		assert.deepEqual(summary?.units, ["G5T2U04", "G4T1U02"]);
 		assert.match(summary?.finalResponse ?? "", /Last Weekend/);
 		assert.equal(summary?.skillBands.grammar, 5);
+		assert.ok(summary?.assessments);
 	});
 
 	it("derives exact unit ids from frozen placement-item text when the tutor omits the id", () => {
