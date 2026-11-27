@@ -22,9 +22,53 @@
 import { SEARCH_ENGINES, type SearchEngineId, type SearchHit, type SearchProvider, type SearchStatus } from "../core/search.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
+import { parseHTML } from "linkedom";
 
 /** The wire-callable shape the adapters close over (tests inject a stub). */
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
+/** Keyless public-web fallback used when no provider key is configured.
+ *  The HTML endpoint is only a discovery layer: every candidate still goes
+ *  through web_fetch and source verification before K12 may use it. */
+export function duckDuckGoProvider(fetchFn: FetchLike = fetch): SearchProvider {
+	return {
+		id: "duckduckgo",
+		async search(query: string, count: number): Promise<SearchHit[]> {
+			const url = new URL("https://html.duckduckgo.com/html/");
+			url.searchParams.set("q", query);
+			const response = await fetchFn(url.toString(), {
+				headers: {
+					accept: "text/html",
+					"accept-language": "en-US,en;q=0.8,zh-CN;q=0.6",
+					"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0 Safari/537.36",
+				},
+				signal: AbortSignal.timeout(30_000),
+			});
+			if (!response.ok) throw new Error(`Fallback search returned HTTP ${response.status}`);
+			const { document } = parseHTML(await response.text());
+			const hits: SearchHit[] = [];
+			for (const result of document.querySelectorAll(".result")) {
+				const anchor = result.querySelector<HTMLAnchorElement>(".result__a");
+				if (!anchor?.getAttribute("href")) continue;
+				let target: URL;
+				try {
+					const redirect = new URL(anchor.getAttribute("href")!, "https://duckduckgo.com");
+					const decoded = redirect.hostname.endsWith("duckduckgo.com") ? redirect.searchParams.get("uddg") : redirect.toString();
+					if (!decoded) continue;
+					target = new URL(decoded);
+				} catch { continue; }
+				if (target.protocol !== "http:" && target.protocol !== "https:") continue;
+				hits.push({
+					title: anchor.textContent?.replace(/\s+/g, " ").trim() || target.toString(),
+					url: target.toString(),
+					snippet: result.querySelector(".result__snippet")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 500) ?? "",
+				});
+				if (hits.length >= Math.min(10, Math.max(1, count))) break;
+			}
+			return hits;
+		},
+	};
+}
 
 /** Tavily: POST https://api.tavily.com/search — Bearer auth in the
  *  Authorization header (the current documented scheme; the legacy

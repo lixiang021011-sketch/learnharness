@@ -89,7 +89,13 @@ async function fetchAndExtract(url: string): Promise<string> {
 		},
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	});
-	if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+	if (!resp.ok) {
+		// Some public education sites block direct datacenter requests. The
+		// reader service is a transport fallback, not a second search source.
+		const jina = await fetchViaJina(url);
+		if (jina) return truncate(`Source: ${url} (reader fallback after HTTP ${resp.status})\n\n---\n\n${jina}`);
+		throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+	}
 
 	// Final URL after redirects + status — the researcher's only way to
 	// tell a real page from a 200-served error body (owner-reported

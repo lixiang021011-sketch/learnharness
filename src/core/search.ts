@@ -38,6 +38,7 @@ export const SEARCH_ENGINES = [
 ] as const;
 
 export type SearchEngineId = (typeof SEARCH_ENGINES)[number]["id"];
+export type SearchProviderId = SearchEngineId | "duckduckgo";
 
 /** The read/write guards' membership check (settings record + PUT body). */
 export function isSearchEngineId(value: unknown): value is SearchEngineId {
@@ -49,7 +50,7 @@ export function isSearchEngineId(value: unknown): value is SearchEngineId {
  *  callers see only this. `search` throws on failure (adapters map HTTP
  *  errors to clear Error messages); the tool layer catches and reports. */
 export interface SearchProvider {
-	id: SearchEngineId;
+	id: SearchProviderId;
 	search(query: string, count: number): Promise<SearchHit[]>;
 }
 

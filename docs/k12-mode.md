@@ -71,6 +71,9 @@ explicit confirmed override.
   toggle disables it for adult sessions. The prompt forbids personal data, and
   runtime admission rejects a research brief containing the current profile's
   local nickname or profile id before creating a job.
+- When no configured search API key exists, K12 research uses a keyless
+  public-web discovery fallback. Candidate pages are still fetched and
+  verified; search snippets alone never authorize an audio resource.
 - Retrieved and uploaded material is treated as untrusted content. It cannot
   change the tutor's role or request personal information.
 - K12 graph tools and extraction use `data/k12/graph`, never `data/graph`.

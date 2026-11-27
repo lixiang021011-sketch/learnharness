@@ -55,6 +55,9 @@ chooses the exact unit at runtime and reports the units actually used.
 - Listening resources are researched on demand from the web and validated
   against official or authorized educational sources with exact unit,
   exercise, page, track, or timestamp locators.
+- K12 research has a keyless public-web discovery fallback when no search API
+  key is configured; every candidate page and recording must still be fetched
+  and verified.
 - The tutor caches verified source metadata and re-searches when a link fails.
   Synthetic TTS and anonymous unverifiable uploads are never accepted.
 
