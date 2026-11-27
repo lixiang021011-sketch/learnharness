@@ -55,6 +55,12 @@ Choose your models, then start a session with what you want to understand. You c
 
 See [Getting started](docs/getting-started.md) for model setup, dictation, files, and notes imports, and [context, caching, and costs](docs/compaction-accounting.md) for advanced cache preferences.
 
+For the supervised K12 build in this fork, use the
+[K12 Release](https://github.com/lixiang021011-sketch/learnharness/releases)
+and the Chinese
+[parent guide](docs/k12-parent-guide.zh-CN.md). The desktop 0.8.1 installer
+already contains the English grades 1-9 course pack.
+
 All three platforms support in-app updates.
 
 ## Your keys, your data

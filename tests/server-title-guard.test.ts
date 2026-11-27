@@ -125,6 +125,7 @@ describe("backend-only preload wiring and packaging", () => {
 			assert.equal(launch.options.env.LH_DESKTOP_SERVER, "1");
 			assert.equal(launch.options.env.LH_DATA_DIR, path.join("/fixture/user-data", "data"));
 			assert.equal(launch.options.env.LH_AUTH_FILE, path.join("/fixture/user-data", "auth.json"));
+			assert.equal(launch.options.env.LH_K12_BUNDLED_MATERIALS, path.join("/fixture/resources with spaces", "k12-materials", "english-1-9"));
 			assert.equal(launch.options.env.PORT, "54321");
 			assert.equal(launch.options.env.HOSTNAME, "127.0.0.1");
 			assert.equal(launch.options.env.FIXTURE, "kept");

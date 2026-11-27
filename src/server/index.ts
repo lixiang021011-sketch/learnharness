@@ -71,3 +71,4 @@ export * from "./k12-auth.ts";
 export * from "./k12.ts";
 export * from "./k12-placement.ts";
 export * from "./k12-listening.ts";
+export * from "./k12-bundled-materials.ts";

@@ -13,6 +13,7 @@ import {
 import { userFacingTextOf } from "../core/native-messages.ts";
 import { k12Store } from "../store/k12.ts";
 import { loadK12PlacementBank } from "./k12-placement.ts";
+import { ensureBundledK12Materials } from "./k12-bundled-materials.ts";
 import { readFileAccessSettings } from "../store/settings.ts";
 import { deleteIdleChatRecord, settleChatsForDeletion } from "./chats.ts";
 import { stores } from "./stores.ts";
@@ -24,6 +25,11 @@ export class K12RequestError extends Error {
 }
 
 export function k12MaterialPolicyProblem(): string | null {
+	try {
+		ensureBundledK12Materials();
+	} catch {
+		return "The bundled English course pack could not be configured. Repair or reinstall LearnHarness, then retry.";
+	}
 	const access = readFileAccessSettings();
 	if (!access.ok) return "K12 material access is misconfigured. Repair File access before starting a task.";
 	if (!access.settings.restricted) return "K12 requires restricted File access with at least one approved material folder.";

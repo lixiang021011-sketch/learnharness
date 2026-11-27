@@ -28,9 +28,12 @@ Open **Settings → K12 → 打开 K12 教学管理**.
    grade 1–9, teaching language and beginner EFL switch. The profile exposes
    five English working bands: vocabulary, grammar, reading, writing and
    listening. Speaking is out of scope.
-4. In **Settings → Agent → Tools → File access**, enable restriction and add
-   at least one folder containing approved K12 material. K12 task creation is
-   refused without a restricted, non-empty material library.
+4. The desktop installer contains the English 1–9 course pack. Missing files
+   are copied into the app-managed
+   `data/materials/english-1-9` folder and that folder is merged into the
+   restricted File access policy. Existing folders and parent-edited files are
+   preserved. K12 task creation still refuses to run without a restricted,
+   non-empty material library.
 5. Child and adult do not choose a unit. They may leave the optional topic
    preference blank, or enter a preference that the tutor treats as guidance,
    not a hard curriculum boundary.

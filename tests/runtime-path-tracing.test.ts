@@ -63,3 +63,9 @@ test("independent plugin-data and provider-debug filename producers retain their
 		for (const call of matched) assert.ok(ignored(call), `${relative}: runtime data must not be traced`);
 	}
 });
+
+test("bundled K12 material roots never become deployment tracing inputs", () => {
+	const { file, calls, ignored } = paths("src/server/k12-bundled-materials.ts");
+	assert.equal(calls.length, 6);
+	for (const call of calls) assert.ok(ignored(call), `Runtime K12 material path must not ship: ${call.getText(file)}`);
+});

@@ -87,6 +87,10 @@ extraResources:
   # Attribution/license for the bounded local Pi cutoff-selector port.
   - from: docs/compaction-accounting.md
     to: licenses/pi-compaction.md
+  # Parent-ready K12 course pack. The server copies missing files into
+  # app-managed user data and approves that folder on first K12 material use.
+  - from: resources/k12/english-1-9
+    to: k12-materials/english-1-9
   # Copy from the PARENT dir (.next), not .next/standalone itself:
   # electron-builder hard-excludes a copy's root node_modules and the
   # default no-filter pattern is a literal path match (empirically both
