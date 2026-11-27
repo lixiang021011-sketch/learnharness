@@ -5,10 +5,10 @@
  * server.js + the traced node_modules subset, but leaves two pieces
  * outside that the docs require us to copy: public/ and .next/static/.
  * This script finishes the job and sanity-checks the result — including
- * the exclusion that keeps the repo's real data/ OUT of the bundle
- * (see next.config.ts outputFileTracingExcludes). It also removes exact
- * build-only paths the tracer sweeps in: plugin authoring projects,
- * old installers and the development Electron runtime. Broad trace exclusions break externals.
+ * removing the standalone data/ copy that native Turbopack can still emit
+ * despite outputFileTracingExcludes. It also removes exact build-only paths
+ * the tracer sweeps in: plugin authoring projects, old installers and the
+ * development Electron runtime. Broad trace exclusions break externals.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -41,11 +41,21 @@ if (exists(path.join(ROOT, "public"))) {
 	copyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public"));
 }
 
-// 2) Safety: the repo's real data/ must NEVER ride along in the bundle.
+// 2) Safety: native Turbopack can still emit a standalone-root data/ copy
+// even when the JavaScript tracing exclusions match it. Remove that exact
+// build artifact, then fail closed if it somehow survives.
 const leakedData = path.join(STANDALONE, "data");
 if (exists(leakedData)) {
+	if (path.dirname(path.resolve(leakedData)) !== path.resolve(STANDALONE)) {
+		console.error("[build-server] REFUSING: resolved traced data path escaped standalone.");
+		process.exit(1);
+	}
+	const leakedStat = fs.lstatSync(leakedData);
+	fs.rmSync(leakedData, { recursive: leakedStat.isDirectory() && !leakedStat.isSymbolicLink(), force: true });
+	console.log("[build-server] removed traced repo data copy from standalone");
+}
+if (exists(leakedData)) {
 	console.error("[build-server] REFUSING: standalone contains a data/ directory — repo session data would ship in the app.");
-	console.error("             Check outputFileTracingExcludes in next.config.ts.");
 	process.exit(1);
 }
 

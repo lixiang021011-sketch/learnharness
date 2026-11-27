@@ -66,6 +66,8 @@ function withPayload(test: (fixture: {
 		write(path.join(STANDALONE, "src", "agent", "prompts", "teacher", "20-teaching.md"));
 		write(path.join(STANDALONE, "src", "agent", "prompts", "side-chat", "00-base.md"));
 		write(path.join(STANDALONE, "src", "agent", "prompts", "side-chat", "90-style.md"));
+		write(path.join(STANDALONE, "src", "agent", "prompts", "k12", "common", "00-core.md"));
+		write(path.join(STANDALONE, "src", "agent", "prompts", "k12", "side-chat", "00-side.md"));
 		test({ root, write, run: () => spawnSync(process.execPath, [path.join(root, "scripts", "build-server.mjs")], {
 			cwd: root, encoding: "utf8", timeout: 10_000,
 		}) });
@@ -182,8 +184,14 @@ describe("desktop standalone payload", () => {
 		});
 	});
 
-	it("still refuses leaked developer data or keys", () => {
-		for (const leaked of ["data/chat.json", "auth.json", ".env", ".env.local"]) {
+	it("removes traced developer data and still refuses leaked keys", () => {
+		withPayload(({ root, run, write }) => {
+			write(path.join(STANDALONE, "data", "chat.json"));
+			const result = run();
+			assert.equal(result.status, 0, String(result.stderr));
+			assert.equal(fs.existsSync(path.join(root, STANDALONE, "data")), false);
+		});
+		for (const leaked of ["auth.json", ".env", ".env.local"]) {
 			withPayload(({ write, run }) => {
 				write(path.join(STANDALONE, leaked));
 				const result = run();
